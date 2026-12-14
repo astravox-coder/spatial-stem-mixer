@@ -1,0 +1,9 @@
+{
+  "name": "Spatial Stem Mixer",
+  "short_name": "Spatial Mixer",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#111018",
+  "theme_color": "#111018",
+  "description": "Organizador local de stems y parámetros espaciales."
+}
