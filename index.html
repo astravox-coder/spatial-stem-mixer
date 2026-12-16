@@ -3,158 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111018">
-<title>Spatial Stem Mixer</title>
+<meta name="theme-color" content="#090910">
 <link rel="manifest" href="manifest.webmanifest">
+<title>Spatial Stem Mixer 0.2</title>
 <style>
-:root{color-scheme:dark;--bg:#111018;--panel:#1b1924;--panel2:#242130;--line:#393447;--txt:#f3f0fa;--muted:#aaa4b8;--accent:#ad8cff;--good:#75d6ad;--bad:#ff9292}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,-apple-system,sans-serif}
-header{padding:20px 18px 13px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#111018ed;backdrop-filter:blur(12px);z-index:5}
-h1{font-size:21px;margin:0 0 5px}.wrap{max-width:900px;margin:auto;padding:15px}
-p{margin:5px 0;color:var(--muted);line-height:1.45}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;margin:12px 0}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}
-button{border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:10px 13px;border-radius:10px;font:inherit}
-button.primary{background:var(--accent);color:#171020;border-color:var(--accent);font-weight:650}
-button:disabled{opacity:.4}input[type=file]{max-width:100%;width:100%;color:var(--muted);margin:8px 0}
-small,.small{font-size:12px;color:var(--muted)}.status{font-size:13px;color:var(--good);overflow-wrap:anywhere}.status.error{color:var(--bad)}
-.stem{padding:13px 0;border-top:1px solid var(--line)}.stem h3{font-size:15px;margin:0 0 9px;overflow-wrap:anywhere}
-.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}input[type=range]{width:100%;accent-color:var(--accent)}
-.value{float:right;color:var(--txt);font-variant-numeric:tabular-nums}
-#empty{padding:24px 8px;text-align:center;color:var(--muted)}
-.notice{border-left:3px solid var(--accent);padding:10px 12px;background:#211d2c;border-radius:5px;color:#d8d0e8;font-size:13px;line-height:1.5}
-@media(max-width:560px){.controls{grid-template-columns:1fr}.wrap{padding:10px}}
+:root{color-scheme:dark;--bg:#090910;--panel:#141420;--line:#29293b;--txt:#f1efff;--muted:#aaa8bd;--accent:#a78bfa;--accent2:#6ee7d8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -20%,#292044 0,transparent 45%),var(--bg);color:var(--txt);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:900px;margin:auto;padding:24px 16px 50px}.eyebrow{color:var(--accent2);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+h1{font-size:clamp(25px,6vw,38px);margin:7px 0}.sub{color:var(--muted);line-height:1.5;margin:0 0 20px}
+.panel{background:linear-gradient(145deg,#171725,#101019);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}
+button,.filelabel{border:1px solid #49415f;background:#272139;color:var(--txt);padding:11px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+button.primary{background:linear-gradient(120deg,#7657c8,#5140a0);border-color:#9c83eb}
+button:disabled{opacity:.4;cursor:not-allowed}.filelabel input{display:none}
+small,.muted{color:var(--muted)}.pill{font-size:12px;padding:5px 9px;border-radius:20px;background:#242238;color:#c9baff}
+#status{min-height:22px;color:var(--accent2);font-size:13px;margin-top:10px}
+.stem{border-top:1px solid var(--line);padding:13px 0}.stem:first-child{border:0}
+.stemhead{display:flex;justify-content:space-between;gap:12px;align-items:center}.stemname{font-weight:650;overflow-wrap:anywhere}
+.stemmeta{font-size:12px;color:var(--muted);margin-top:4px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.control{background:#0d0d16;border:1px solid #252538;border-radius:10px;padding:10px}
+.control label{display:flex;justify-content:space-between;font-size:12px;color:#c7c4d8;margin-bottom:8px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+output{color:var(--accent2);font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+@media(max-width:520px){.controls{grid-template-columns:1fr}.panel{padding:13px}}
 </style>
 </head>
-<body>
-<header><div class="wrap" style="padding:0 4px"><h1>Spatial Stem Mixer <span class="small">v0.1.1</span></h1><p>Prototipo local para organizar stems y definir posiciones espaciales.</p></div></header>
-<main class="wrap">
+<body><main>
+<div class="eyebrow">Audio espacial · versión 0.2</div>
+<h1>Spatial Stem Mixer</h1>
+<p class="sub">Previsualización binaural mediante Web Audio HRTF. Usa auriculares para evaluar la posición. Esta versión todavía no exporta ADM BWF.</p>
+
 <section class="panel">
-<h2 style="font-size:16px;margin:0 0 8px">1. Importar stems WAV</h2>
-<p>Selecciona uno o varios WAV desde Archivos. La importación lee primero sus encabezados, sin decodificar el audio.</p>
-<input id="files" type="file" accept=".wav,.wave,audio/wav,audio/x-wav" multiple>
-<div class="row"><button id="clear">Vaciar sesión</button><span id="count" class="small">0 stems</span></div>
-<p id="status" class="status" role="status" aria-live="polite">Sin archivos cargados.</p>
+ <div class="row">
+  <label class="filelabel">Importar archivos WAV<input id="files" type="file" accept=".wav,audio/wav,audio/wave" multiple></label>
+  <button id="stop">Detener</button>
+  <button id="clear">Vaciar sesión</button>
+ </div>
+ <div id="status" role="status">Selecciona uno o varios archivos WAV.</div>
+ <div class="row between" style="margin-top:12px"><strong>Stems cargados</strong><span class="pill" id="count">0 archivos</span></div>
+ <div id="stems"><p class="muted">Sin archivos cargados.</p></div>
 </section>
+
 <section class="panel">
-<h2 style="font-size:16px;margin:0 0 8px">2. Objetos y posiciones</h2>
-<div id="empty">Importa tus archivos WAV para comenzar.</div><div id="stems"></div>
+ <div class="row between"><strong>Monitor binaural</strong><span class="pill">HRTF · Web Audio</span></div>
+ <p class="note">El motor coloca cada stem en un campo binaural. Los canales izquierdo y derecho de cada archivo se conservan como dos fuentes cercanas, cuya separación depende de la anchura.</p>
+ <div class="row" style="margin-top:12px">
+  <button class="primary" id="preview">Previsualizar posición 3D</button>
+  <button id="reset">Restablecer posiciones</button>
+ </div>
 </section>
-<section class="panel">
-<h2 style="font-size:16px;margin:0 0 8px">3. Proyecto y previsualización</h2>
-<div class="row"><button id="save" class="primary" disabled>Exportar configuración JSON</button><button id="play" disabled>Previsualizar paneo L/R</button><button id="stop" disabled>Detener</button></div>
-<p class="small" style="margin-top:10px">El JSON guarda los parámetros y metadatos, no incorpora el audio WAV.</p>
-</section>
-<section class="panel">
-<h2 style="font-size:16px;margin:0 0 8px">Alcance de esta versión</h2>
-<div class="notice">Esta versión corrige la importación y lectura de encabezados WAV. Incluye controles preliminares y paneo estéreo de referencia. Todavía no genera ADM BWF ni un máster Dolby Atmos.</div>
-</section>
+
+<p class="note">Nota técnica: el modo HRTF depende de la implementación de Web Audio de Safari y de la anatomía auditiva del oyente. La previsualización binaural no equivale a un render Dolby Atmos ni valida un ADM BWF.</p>
 </main>
 <script>
-'use strict';
 const $=s=>document.querySelector(s);
-let stems=[],audioContext=null,activeSources=[];
-function setStatus(message,error=false){const el=$('#status');el.textContent=message;el.classList.toggle('error',error)}
-function readWavHeader(buffer){
- const v=new DataView(buffer);
- if(buffer.byteLength<44)throw new Error('archivo demasiado pequeño para ser WAV');
- const ascii=(o,n)=>{let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(v.getUint8(o+i));return s};
- if(ascii(0,4)!=='RIFF'||ascii(8,4)!=='WAVE')throw new Error('no tiene encabezado RIFF/WAVE');
- let offset=12,fmt=null,dataBytes=null;
- while(offset+8<=buffer.byteLength){
-  const id=ascii(offset,4),size=v.getUint32(offset+4,true),body=offset+8;
-  if(id==='fmt '&&size>=16&&body+16<=buffer.byteLength){
-   fmt={format:v.getUint16(body,true),channels:v.getUint16(body+2,true),sampleRate:v.getUint32(body+4,true),byteRate:v.getUint32(body+8,true),bits:v.getUint16(body+14,true)};
-  } else if(id==='data'){dataBytes=size;break;}
-  offset=body+size+(size%2);
- }
- if(!fmt)throw new Error('no se encontró el bloque fmt');
- if(!fmt.channels||!fmt.sampleRate||!fmt.byteRate)throw new Error('encabezado WAV incompleto');
- const duration=dataBytes!==null?dataBytes/fmt.byteRate:NaN;
- return {...fmt,duration};
+let stems=[],ctx=null,activeNodes=[],playing=false,playbackTimer=null;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function wavInfo(buf){
+ const v=new DataView(buf); if(buf.byteLength<44||String.fromCharCode(...new Uint8Array(buf,0,4))!=="RIFF"||String.fromCharCode(...new Uint8Array(buf,8,4))!=="WAVE") throw Error("El archivo no parece ser WAV RIFF.");
+ let p=12,fmt=null,dataSize=0;
+ while(p+8<=buf.byteLength){const id=String.fromCharCode(v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2),v.getUint8(p+3));const n=v.getUint32(p+4,true);if(id==="fmt "&&p+24<=buf.byteLength)fmt={format:v.getUint16(p+8,true),channels:v.getUint16(p+10,true),rate:v.getUint32(p+12,true),bits:v.getUint16(p+22,true)};if(id==="data")dataSize=n;p+=8+n+(n%2);}
+ if(!fmt)throw Error("No se encontró el bloque fmt del WAV.");
+ return {...fmt,duration:fmt.rate&&fmt.channels&&fmt.bits?dataSize/(fmt.rate*fmt.channels*(fmt.bits/8)):0};
 }
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function slider(label,key,val,min,max,i,suffix='%'){
- return `<div><label>${label}<span class="value">${Math.round(val)}${suffix}</span></label><input type="range" min="${min}" max="${max}" value="${val}" data-i="${i}" data-key="${key}"></div>`;
+function fmtTime(s){if(!isFinite(s))return "duración no disponible";let m=Math.floor(s/60),r=Math.floor(s%60);return `${m}:${String(r).padStart(2,"0")}`;}
+function addControl(stem,key,label,min,max,step,unit=""){
+ const wrap=document.createElement("div");wrap.className="control";
+ const lab=document.createElement("label"),name=document.createElement("span"),val=document.createElement("output"),input=document.createElement("input");
+ name.textContent=label;val.textContent=stem[key]+unit;input.type="range";input.min=min;input.max=max;input.step=step;input.value=stem[key];
+ input.addEventListener("input",()=>{stem[key]=Number(input.value);val.textContent=stem[key]+unit;});
+ lab.append(name,val);wrap.append(lab,input);return wrap;
 }
 function render(){
- $('#count').textContent=stems.length+' stems';
- $('#empty').style.display=stems.length?'none':'block';
- $('#save').disabled=!stems.length;$('#play').disabled=!stems.length;$('#stop').disabled=!activeSources.length;
- $('#stems').innerHTML='';
+ $("#count").textContent=`${stems.length} archivo${stems.length===1?"":"s"}`;
+ const root=$("#stems");root.replaceChildren();
+ if(!stems.length){root.innerHTML='<p class="muted">Sin archivos cargados.</p>';return;}
  stems.forEach((s,i)=>{
-  const el=document.createElement('div');el.className='stem';
-  const dur=Number.isFinite(s.duration)?s.duration.toFixed(2)+' s':'duración no disponible';
-  el.innerHTML=`<h3>${esc(s.name)}</h3><div class="controls">
-   ${slider('Altura','height',s.height,-100,100,i)}
-   ${slider('Cercanía','distance',s.distance,0,100,i)}
-   ${slider('Anchura estéreo','width',s.width,0,100,i)}
-   ${slider('Posición izquierda / derecha','pan',s.pan,-100,100,i,'')}
-  </div><div class="row spread" style="margin-top:9px"><span class="small">${s.channels} canal(es) · ${s.sampleRate} Hz · ${s.bits||'?'} bits · ${dur}</span><button data-remove="${i}">Quitar</button></div>`;
-  $('#stems').appendChild(el);
+  const el=document.createElement("div");el.className="stem";
+  const head=document.createElement("div");head.className="stemhead";
+  const title=document.createElement("div");title.className="stemname";title.textContent=s.name;
+  const remove=document.createElement("button");remove.textContent="Quitar";remove.addEventListener("click",()=>{stems.splice(i,1);render();});
+  head.append(title,remove);
+  const meta=document.createElement("div");meta.className="stemmeta";meta.textContent=`${s.info.channels} ch · ${s.info.rate} Hz · ${s.info.bits} bit · ${fmtTime(s.info.duration)}`;
+  const controls=document.createElement("div");controls.className="controls";
+  controls.append(
+   addControl(s,"pan","Pan L/R",-100,100,1,"%"),
+   addControl(s,"height","Altura",-90,90,1,"°"),
+   addControl(s,"distance","Distancia",0,100,1,"%"),
+   addControl(s,"width","Anchura",0,100,1,"%")
+  );
+  el.append(head,meta,controls);root.append(el);
  });
- $('#stems').querySelectorAll('input[type=range]').forEach(inp=>inp.addEventListener('input',e=>{
-  const i=Number(e.target.dataset.i),key=e.target.dataset.key,value=Number(e.target.value);
-  stems[i][key]=value;e.target.parentElement.querySelector('.value').textContent=Math.round(value)+(key==='pan'?'':'%');
- }));
- $('#stems').querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{
-  stems.splice(Number(b.dataset.remove),1);render();setStatus(stems.length+' stems en la sesión.');
- }));
 }
-$('#files').addEventListener('change',async e=>{
- const selected=Array.from(e.target.files||[]);
- if(!selected.length)return;
- let added=0,errors=[];
- setStatus('Leyendo encabezados de '+selected.length+' archivo(s)…');
- for(const file of selected){
-  try{
-   const raw=await file.arrayBuffer(),meta=readWavHeader(raw);
-   stems.push({name:file.name,size:file.size,mime:file.type||'audio/wav',channels:meta.channels,sampleRate:meta.sampleRate,bits:meta.bits,format:meta.format,duration:meta.duration,height:0,distance:50,width:100,pan:0,raw});
-   added++;
-  }catch(err){errors.push(file.name+': '+err.message)}
+$("#files").addEventListener("change",async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ $("#status").textContent="Leyendo encabezados WAV…";
+ for(const file of files){
+  try{const buf=await file.arrayBuffer();const info=wavInfo(buf);stems.push({name:file.name,info,bytes:buf,pan:0,height:0,distance:20,width:100,audio:null});}
+  catch(err){$("#status").textContent=`No se pudo importar ${file.name}: ${err.message}`;}
  }
- render();
- if(errors.length)setStatus(added+' archivo(s) importado(s). No se pudieron leer: '+errors.join(' | '),added===0);
- else setStatus(added+' archivo(s) importado(s) correctamente. Audio original conservado en memoria.');
- e.target.value='';
+ render();$("#status").textContent=`${files.length} archivo(s) procesado(s). El audio se decodifica al iniciar la previsualización.`;e.target.value="";
 });
-$('#clear').addEventListener('click',()=>{
- stopPlayback();stems=[];render();$('#files').value='';setStatus('Sesión vacía. Puedes importar otros WAV.');
-});
-function download(blob,name){
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+async function getContext(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();}if(ctx.state==="suspended")await ctx.resume();return ctx;}
+function cleanup(){if(playbackTimer!==null){clearTimeout(playbackTimer);playbackTimer=null;}activeNodes.forEach(n=>{try{n.stop?.();}catch(e){}try{n.disconnect?.();}catch(e){}});activeNodes=[];playing=false;}
+$("#stop").addEventListener("click",()=>{cleanup();$("#status").textContent="Reproducción detenida.";});
+function positionFor(s,side){
+ const az=(s.pan/100)*Math.PI/2 + side*(s.width/100)*0.32;
+ const elev=s.height*Math.PI/180;
+ const dist=1+(s.distance/100)*9;
+ return {x:Math.sin(az)*Math.cos(elev)*dist,y:Math.sin(elev)*dist,z:-Math.cos(az)*Math.cos(elev)*dist};
 }
-$('#save').addEventListener('click',()=>{
- const project={application:'Spatial Stem Mixer',version:'0.1.1',created:new Date().toISOString(),objects:stems.map(({raw,...s})=>s),note:'Project metadata only. Not an ADM BWF export.'};
- download(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),'spatial-stem-project.json');
-});
-async function getDecoded(s){
- if(s.decoded)return s.decoded;
- if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)();
- s.decoded=await audioContext.decodeAudioData(s.raw.slice(0));
- return s.decoded;
+function makeChannelSource(audio,channel,stem,side,ac){
+ const src=ac.createBufferSource();src.buffer=audio;
+ let input=src;
+ if(audio.numberOfChannels>1){const split=ac.createChannelSplitter(audio.numberOfChannels);src.connect(split);input=split;}
+ const mono=ac.createGain();mono.gain.value=1/Math.sqrt(2);
+ if(audio.numberOfChannels>1)input.connect(mono,channel);else src.connect(mono);
+ const p=ac.createPanner();p.panningModel="HRTF";p.distanceModel="inverse";p.refDistance=1;p.maxDistance=12;p.rolloffFactor=0.35;p.coneInnerAngle=360;p.coneOuterAngle=360;p.coneOuterGain=1;
+ const pos=positionFor(stem,side);p.positionX.value=pos.x;p.positionY.value=pos.y;p.positionZ.value=pos.z;
+ const gain=ac.createGain();gain.gain.value=1;
+ mono.connect(p);p.connect(gain);
+ const comp=ac.createDynamicsCompressor();comp.threshold.value=-6;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.15;
+ gain.connect(comp);comp.connect(ac.destination);
+ return {src,split:input,mono,p,gain,comp};
 }
-$('#play').addEventListener('click',async()=>{
- if(!stems.length)return;
- stopPlayback();
+$("#preview").addEventListener("click",async()=>{
+ if(!stems.length){$("#status").textContent="Importa al menos un WAV.";return;}
  try{
-  if(!audioContext)audioContext=new (window.AudioContext||window.webkitAudioContext)();
-  await audioContext.resume();
-  const decoded=await Promise.all(stems.map(getDecoded));
-  const start=audioContext.currentTime+.08;
-  stems.forEach((s,i)=>{
-   const src=audioContext.createBufferSource();src.buffer=decoded[i];
-   const pan=audioContext.createStereoPanner();pan.pan.value=s.pan/100;
-   src.connect(pan).connect(audioContext.destination);src.start(start);activeSources.push(src);
-   src.onended=()=>{activeSources=activeSources.filter(x=>x!==src);$('#stop').disabled=!activeSources.length};
+  cleanup();const ac=await getContext();$("#status").textContent="Preparando audio para previsualización…";
+  for(const s of stems){
+   if(!s.audio)s.audio=await ac.decodeAudioData(s.bytes.slice(0));
+  }
+  let maxDur=Math.max(...stems.map(s=>s.audio.duration));let started=ac.currentTime+.08;
+  stems.forEach(s=>{
+   const ch=Math.min(2,s.audio.numberOfChannels);
+   if(ch===1){const node=makeChannelSource(s.audio,0,s,0,ac);node.src.start(started);activeNodes.push(node.src,node.mono,node.p,node.gain,node.comp);}
+   else{
+    const left=makeChannelSource(s.audio,0,s,-1,ac),right=makeChannelSource(s.audio,1,s,1,ac);
+    left.src.start(started);right.src.start(started);
+    activeNodes.push(left.src,left.mono,left.p,left.gain,left.comp,right.src,right.mono,right.p,right.gain,right.comp);
+   }
   });
-  $('#stop').disabled=false;setStatus('Previsualizando paneo estéreo. Altura y distancia aún no se renderizan.');
- }catch(err){setStatus('No se pudo decodificar uno de los WAV para previsualización: '+err.message,true)}
+  playing=true;$("#status").textContent=`Reproduciendo ${stems.length} stem(s) con HRTF. Usa auriculares.`;
+  playbackTimer=setTimeout(()=>{if(playing){cleanup();$("#status").textContent="Previsualización terminada."; }},Math.ceil(maxDur*1000)+300);
+ }catch(err){cleanup();$("#status").textContent=`Error de reproducción: ${err.message}`;}
 });
-function stopPlayback(){activeSources.forEach(src=>{try{src.stop()}catch(e){}});activeSources=[];$('#stop').disabled=true}
-$('#stop').addEventListener('click',stopPlayback);
-if('serviceWorker'in navigator&&location.protocol==='https:'){
- window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-}
+$("#clear").addEventListener("click",()=>{cleanup();stems=[];render();$("#status").textContent="Sesión vaciada.";});
+$("#reset").addEventListener("click",()=>{stems.forEach(s=>{s.pan=0;s.height=0;s.distance=20;s.width=100;});render();$("#status").textContent="Posiciones restablecidas.";});
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script>
 </body></html>
