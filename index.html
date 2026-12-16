@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090910">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Spatial Stem Mixer 0.2</title>
+<title>Spatial Stem Mixer 0.2.1</title>
 <style>
 :root{color-scheme:dark;--bg:#090910;--panel:#141420;--line:#29293b;--txt:#f1efff;--muted:#aaa8bd;--accent:#a78bfa;--accent2:#6ee7d8}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -20%,#292044 0,transparent 45%),var(--bg);color:var(--txt);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -27,11 +27,13 @@ small,.muted{color:var(--muted)}.pill{font-size:12px;padding:5px 9px;border-radi
 input[type=range]{width:100%;accent-color:var(--accent)}
 output{color:var(--accent2);font-variant-numeric:tabular-nums}
 .note{font-size:12px;color:var(--muted);line-height:1.5}
+#diagnostic{font-size:13px;line-height:1.55;margin-top:10px;padding:11px;border-radius:10px;background:#0d0d16;border:1px solid #252538}
+.good{color:#6ee7d8}.warn{color:#f0c674}
 @media(max-width:520px){.controls{grid-template-columns:1fr}.panel{padding:13px}}
 </style>
 </head>
 <body><main>
-<div class="eyebrow">Audio espacial · versión 0.2</div>
+<div class="eyebrow">Audio espacial · versión 0.2.1</div>
 <h1>Spatial Stem Mixer</h1>
 <p class="sub">Previsualización binaural mediante Web Audio HRTF. Usa auriculares para evaluar la posición. Esta versión todavía no exporta ADM BWF.</p>
 
@@ -48,32 +50,39 @@ output{color:var(--accent2);font-variant-numeric:tabular-nums}
 
 <section class="panel">
  <div class="row between"><strong>Monitor binaural</strong><span class="pill">HRTF · Web Audio</span></div>
- <p class="note">El motor coloca cada stem en un campo binaural. Los canales izquierdo y derecho de cada archivo se conservan como dos fuentes cercanas, cuya separación depende de la anchura.</p>
+ <p class="note">Cada canal L/R se conserva como una fuente independiente. Pan desplaza el centro estéreo; Anchura controla la separación entre L y R. Altura y distancia modifican la posición de ambas fuentes.</p>
  <div class="row" style="margin-top:12px">
   <button class="primary" id="preview">Previsualizar posición 3D</button>
   <button id="reset">Restablecer posiciones</button>
  </div>
+ <div id="diagnostic">Compatibilidad: se comprobará al iniciar la previsualización.</div>
 </section>
 
-<p class="note">Nota técnica: el modo HRTF depende de la implementación de Web Audio de Safari y de la anatomía auditiva del oyente. La previsualización binaural no equivale a un render Dolby Atmos ni valida un ADM BWF.</p>
+<p class="note">La distancia se representa mediante la atenuación del modelo acústico inverse. No se añade reverberación de sala. HRTF puede representar la elevación de forma limitada según la biblioteca de Safari y la anatomía auditiva. Esta previsualización binaural no equivale a un render Dolby Atmos ni valida un ADM BWF.</p>
 </main>
 <script>
 const $=s=>document.querySelector(s);
-let stems=[],ctx=null,activeNodes=[],playing=false,playbackTimer=null;
+let stems=[],ctx=null,activeVoices=[],playing=false,playbackToken=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function wavInfo(buf){
- const v=new DataView(buf); if(buf.byteLength<44||String.fromCharCode(...new Uint8Array(buf,0,4))!=="RIFF"||String.fromCharCode(...new Uint8Array(buf,8,4))!=="WAVE") throw Error("El archivo no parece ser WAV RIFF.");
+ const v=new DataView(buf);
+ if(buf.byteLength<44||String.fromCharCode(...new Uint8Array(buf,0,4))!=="RIFF"||String.fromCharCode(...new Uint8Array(buf,8,4))!=="WAVE")throw Error("El archivo no parece ser WAV RIFF.");
  let p=12,fmt=null,dataSize=0;
- while(p+8<=buf.byteLength){const id=String.fromCharCode(v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2),v.getUint8(p+3));const n=v.getUint32(p+4,true);if(id==="fmt "&&p+24<=buf.byteLength)fmt={format:v.getUint16(p+8,true),channels:v.getUint16(p+10,true),rate:v.getUint32(p+12,true),bits:v.getUint16(p+22,true)};if(id==="data")dataSize=n;p+=8+n+(n%2);}
+ while(p+8<=buf.byteLength){
+  const id=String.fromCharCode(v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2),v.getUint8(p+3)),n=v.getUint32(p+4,true);
+  if(id==="fmt "&&p+24<=buf.byteLength)fmt={format:v.getUint16(p+8,true),channels:v.getUint16(p+10,true),rate:v.getUint32(p+12,true),bits:v.getUint16(p+22,true)};
+  if(id==="data")dataSize=n;
+  p+=8+n+(n%2);
+ }
  if(!fmt)throw Error("No se encontró el bloque fmt del WAV.");
  return {...fmt,duration:fmt.rate&&fmt.channels&&fmt.bits?dataSize/(fmt.rate*fmt.channels*(fmt.bits/8)):0};
 }
-function fmtTime(s){if(!isFinite(s))return "duración no disponible";let m=Math.floor(s/60),r=Math.floor(s%60);return `${m}:${String(r).padStart(2,"0")}`;}
+function fmtTime(s){if(!isFinite(s))return "duración no disponible";return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;}
 function addControl(stem,key,label,min,max,step,unit=""){
  const wrap=document.createElement("div");wrap.className="control";
  const lab=document.createElement("label"),name=document.createElement("span"),val=document.createElement("output"),input=document.createElement("input");
  name.textContent=label;val.textContent=stem[key]+unit;input.type="range";input.min=min;input.max=max;input.step=step;input.value=stem[key];
- input.addEventListener("input",()=>{stem[key]=Number(input.value);val.textContent=stem[key]+unit;});
+ input.addEventListener("input",()=>{stem[key]=Number(input.value);val.textContent=stem[key]+unit;updateStemVoices(stem);});
  lab.append(name,val);wrap.append(lab,input);return wrap;
 }
 function render(){
@@ -84,16 +93,11 @@ function render(){
   const el=document.createElement("div");el.className="stem";
   const head=document.createElement("div");head.className="stemhead";
   const title=document.createElement("div");title.className="stemname";title.textContent=s.name;
-  const remove=document.createElement("button");remove.textContent="Quitar";remove.addEventListener("click",()=>{stems.splice(i,1);render();});
+  const remove=document.createElement("button");remove.textContent="Quitar";remove.addEventListener("click",()=>{stopPlayback();stems.splice(i,1);render();});
   head.append(title,remove);
   const meta=document.createElement("div");meta.className="stemmeta";meta.textContent=`${s.info.channels} ch · ${s.info.rate} Hz · ${s.info.bits} bit · ${fmtTime(s.info.duration)}`;
   const controls=document.createElement("div");controls.className="controls";
-  controls.append(
-   addControl(s,"pan","Pan L/R",-100,100,1,"%"),
-   addControl(s,"height","Altura",-90,90,1,"°"),
-   addControl(s,"distance","Distancia",0,100,1,"%"),
-   addControl(s,"width","Anchura",0,100,1,"%")
-  );
+  controls.append(addControl(s,"pan","Pan L/R",-100,100,1,"%"),addControl(s,"height","Altura",-75,75,1,"°"),addControl(s,"distance","Distancia",0,100,1,"%"),addControl(s,"width","Anchura",0,100,1,"%"));
   el.append(head,meta,controls);root.append(el);
  });
 }
@@ -101,57 +105,81 @@ $("#files").addEventListener("change",async e=>{
  const files=[...e.target.files];if(!files.length)return;
  $("#status").textContent="Leyendo encabezados WAV…";
  for(const file of files){
-  try{const buf=await file.arrayBuffer();const info=wavInfo(buf);stems.push({name:file.name,info,bytes:buf,pan:0,height:0,distance:20,width:100,audio:null});}
+  try{const buf=await file.arrayBuffer(),info=wavInfo(buf);stems.push({name:file.name,info,bytes:buf,pan:0,height:0,distance:20,width:100,audio:null});}
   catch(err){$("#status").textContent=`No se pudo importar ${file.name}: ${err.message}`;}
  }
  render();$("#status").textContent=`${files.length} archivo(s) procesado(s). El audio se decodifica al iniciar la previsualización.`;e.target.value="";
 });
-async function getContext(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();}if(ctx.state==="suspended")await ctx.resume();return ctx;}
-function cleanup(){if(playbackTimer!==null){clearTimeout(playbackTimer);playbackTimer=null;}activeNodes.forEach(n=>{try{n.stop?.();}catch(e){}try{n.disconnect?.();}catch(e){}});activeNodes=[];playing=false;}
-$("#stop").addEventListener("click",()=>{cleanup();$("#status").textContent="Reproducción detenida.";});
-function positionFor(s,side){
- const az=(s.pan/100)*Math.PI/2 + side*(s.width/100)*0.32;
- const elev=s.height*Math.PI/180;
- const dist=1+(s.distance/100)*9;
- return {x:Math.sin(az)*Math.cos(elev)*dist,y:Math.sin(elev)*dist,z:-Math.cos(az)*Math.cos(elev)*dist};
+async function getContext(){if(!ctx){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw Error("Este navegador no ofrece Web Audio API.");ctx=new Ctx();}if(ctx.state==="suspended")await ctx.resume();return ctx;}
+function stopPlayback(){
+ playbackToken++;playing=false;
+ activeVoices.forEach(v=>{try{v.src.stop();}catch(e){};[v.src,v.splitter,v.mono,v.panner,v.gain].forEach(n=>{try{n?.disconnect();}catch(e){}});});
+ activeVoices=[];
 }
+$("#stop").addEventListener("click",()=>{stopPlayback();$("#status").textContent="Reproducción detenida.";});
+function positionFor(s,side){
+ const pan=s.pan/100*(Math.PI/2);
+ const separation=side*(s.width/100)*0.70;
+ const az=pan+separation;
+ const elev=s.height*Math.PI/180;
+ const distance=1+(s.distance/100)*7;
+ return {x:Math.sin(az)*Math.cos(elev)*distance,y:Math.sin(elev)*distance,z:-Math.cos(az)*Math.cos(elev)*distance};
+}
+function setPannerPosition(p,x,y,z,now){
+ if(p.positionX&&p.positionY&&p.positionZ){
+  const t=now??ctx.currentTime;
+  [p.positionX,p.positionY,p.positionZ].forEach((param,i)=>{const value=[x,y,z][i];if(typeof param.setTargetAtTime==="function")param.setTargetAtTime(value,t,0.035);else param.setValueAtTime(value,t);});
+  return "AudioParam";
+ }
+ if(typeof p.setPosition==="function"){p.setPosition(x,y,z);return "setPosition";}
+ throw Error("Safari no expone positionX/Y/Z ni setPosition para PannerNode.");
+}
+function applyVoicePosition(voice){
+ const pos=positionFor(voice.stem,voice.side);
+ setPannerPosition(voice.panner,pos.x,pos.y,pos.z);
+}
+function updateStemVoices(stem){activeVoices.filter(v=>v.stem===stem).forEach(applyVoicePosition);}
 function makeChannelSource(audio,channel,stem,side,ac){
  const src=ac.createBufferSource();src.buffer=audio;
- let input=src;
- if(audio.numberOfChannels>1){const split=ac.createChannelSplitter(audio.numberOfChannels);src.connect(split);input=split;}
+ let splitter=null;
  const mono=ac.createGain();mono.gain.value=1/Math.sqrt(2);
- if(audio.numberOfChannels>1)input.connect(mono,channel);else src.connect(mono);
- const p=ac.createPanner();p.panningModel="HRTF";p.distanceModel="inverse";p.refDistance=1;p.maxDistance=12;p.rolloffFactor=0.35;p.coneInnerAngle=360;p.coneOuterAngle=360;p.coneOuterGain=1;
- const pos=positionFor(stem,side);p.positionX.value=pos.x;p.positionY.value=pos.y;p.positionZ.value=pos.z;
+ if(audio.numberOfChannels>1){splitter=ac.createChannelSplitter(audio.numberOfChannels);src.connect(splitter);splitter.connect(mono,channel);}
+ else src.connect(mono);
+ const p=ac.createPanner();p.panningModel="HRTF";p.distanceModel="inverse";p.refDistance=1;p.maxDistance=8;p.rolloffFactor=0.8;p.coneInnerAngle=360;p.coneOuterAngle=360;p.coneOuterGain=1;
  const gain=ac.createGain();gain.gain.value=1;
- mono.connect(p);p.connect(gain);
- const comp=ac.createDynamicsCompressor();comp.threshold.value=-6;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.15;
- gain.connect(comp);comp.connect(ac.destination);
- return {src,split:input,mono,p,gain,comp};
+ mono.connect(p);p.connect(gain);gain.connect(ac.destination);
+ const voice={src,splitter,mono,panner:p,gain,stem,side};applyVoicePosition(voice);return voice;
 }
 $("#preview").addEventListener("click",async()=>{
  if(!stems.length){$("#status").textContent="Importa al menos un WAV.";return;}
  try{
-  cleanup();const ac=await getContext();$("#status").textContent="Preparando audio para previsualización…";
-  for(const s of stems){
-   if(!s.audio)s.audio=await ac.decodeAudioData(s.bytes.slice(0));
-  }
-  let maxDur=Math.max(...stems.map(s=>s.audio.duration));let started=ac.currentTime+.08;
+  stopPlayback();const token=playbackToken,ac=await getContext();
+  $("#status").textContent="Preparando audio para previsualización…";
+  for(const s of stems)if(!s.audio)s.audio=await ac.decodeAudioData(s.bytes.slice(0));
+  if(token!==playbackToken)return;
+  const probe=ac.createPanner();probe.panningModel="HRTF";
+  const modern=!!(probe.positionX&&probe.positionY&&probe.positionZ),legacy=typeof probe.setPosition==="function";
+  const hrtf=probe.panningModel==="HRTF";
+  $("#diagnostic").innerHTML=`HRTF: <span class="${hrtf?"good":"warn"}">${hrtf?"solicitado y aceptado":"no confirmado"}</span><br>Posicionamiento: <span class="${modern||legacy?"good":"warn"}">${modern?"AudioParam positionX/Y/Z":legacy?"setPosition() compatible":"API 3D no disponible"}</span><br>Contexto: ${ac.state} · ${ac.sampleRate} Hz`;
+  probe.disconnect();
+  if(!modern&&!legacy)throw Error("No hay API de posicionamiento 3D compatible en este navegador.");
+  const voices=[];
   stems.forEach(s=>{
-   const ch=Math.min(2,s.audio.numberOfChannels);
-   if(ch===1){const node=makeChannelSource(s.audio,0,s,0,ac);node.src.start(started);activeNodes.push(node.src,node.mono,node.p,node.gain,node.comp);}
-   else{
-    const left=makeChannelSource(s.audio,0,s,-1,ac),right=makeChannelSource(s.audio,1,s,1,ac);
-    left.src.start(started);right.src.start(started);
-    activeNodes.push(left.src,left.mono,left.p,left.gain,left.comp,right.src,right.mono,right.p,right.gain,right.comp);
-   }
+   const channels=Math.min(2,s.audio.numberOfChannels);
+   if(channels===1)voices.push(makeChannelSource(s.audio,0,s,0,ac));
+   else{voices.push(makeChannelSource(s.audio,0,s,-1,ac),makeChannelSource(s.audio,1,s,1,ac));}
   });
-  playing=true;$("#status").textContent=`Reproduciendo ${stems.length} stem(s) con HRTF. Usa auriculares.`;
-  playbackTimer=setTimeout(()=>{if(playing){cleanup();$("#status").textContent="Previsualización terminada."; }},Math.ceil(maxDur*1000)+300);
- }catch(err){cleanup();$("#status").textContent=`Error de reproducción: ${err.message}`;}
+  activeVoices=voices;playing=true;
+  const thisToken=playbackToken;let remaining=voices.length;
+  voices.forEach(v=>{
+   v.src.onended=()=>{if(thisToken!==playbackToken)return;remaining--;if(remaining<=0){stopPlayback();$("#status").textContent="Previsualización terminada.";}};
+   v.src.start(ac.currentTime+0.06);
+  });
+  $("#status").textContent=`Reproduciendo ${stems.length} stem(s) con HRTF. Los controles actualizan la posición en tiempo real.`;
+ }catch(err){stopPlayback();$("#status").textContent=`Error de reproducción: ${err.message}`;$("#diagnostic").innerHTML=`<span class="warn">Error de compatibilidad:</span> ${err.message}`;}
 });
-$("#clear").addEventListener("click",()=>{cleanup();stems=[];render();$("#status").textContent="Sesión vaciada.";});
-$("#reset").addEventListener("click",()=>{stems.forEach(s=>{s.pan=0;s.height=0;s.distance=20;s.width=100;});render();$("#status").textContent="Posiciones restablecidas.";});
+$("#clear").addEventListener("click",()=>{stopPlayback();stems=[];render();$("#status").textContent="Sesión vaciada.";});
+$("#reset").addEventListener("click",()=>{stems.forEach(s=>{s.pan=0;s.height=0;s.distance=20;s.width=100;});render();stems.forEach(updateStemVoices);$("#status").textContent="Posiciones restablecidas.";});
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 </script>
 </body></html>
