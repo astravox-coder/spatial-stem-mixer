@@ -3,6 +3,6 @@
   "short_name": "Spatial Mixer",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#090910",
-  "theme_color": "#090910"
+  "background_color": "#0b0a10",
+  "theme_color": "#111018"
 }
