@@ -1,8 +1,1 @@
-{
-  "name": "Spatial Stem Mixer",
-  "short_name": "Spatial Mixer",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#0b0a10",
-  "theme_color": "#111018"
-}
+{"name":"Spatial Stem Mixer","short_name":"Spatial Mixer","start_url":"./","scope":"./","display":"standalone","theme_color":"#14181e","background_color":"#0b0e13","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
