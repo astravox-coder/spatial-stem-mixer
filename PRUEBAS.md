@@ -1,0 +1,41 @@
+# Verificación de Spatial Mixer
+
+Las pruebas se hicieron con Chromium 156 para Linux, Playwright, MediaInfo 25.04, Cavern.Format compilado para .NET 8, EBU ADM Renderer 2.1.0 y FFmpeg. Se usaron fuentes de prueba y la demo de la app. No se hizo una prueba en el renderer oficial Dolby, hardware multicanal o un iPad físico.
+
+## Audio y reproducción
+
+- Una sesión de 72 archivos WAV estéreo de 12 s, PCM 24 bits a 48 kHz, con la misma señal senoidal de 997 Hz a nivel bajo y posiciones diferentes. Se registraron 23 observaciones de señal durante la reproducción binaural. La lectura del reloj avanzó en todas y el indicador izquierdo se mantuvo alrededor de −42 dBFS. Este muestreo no excluye microcortes ni garantiza el resultado con sesiones largas o equipos distintos.
+- Se exportaron tonos de 1 kHz de tres segundos más una muestra a ganancia unitaria por el canal izquierdo. A 48 kHz se compararon las muestras interiores de archivos PCM 16 y 24 bits y no se encontraron diferencias. Para float32 la diferencia absoluta máxima fue 4,85 × 10⁻⁸ tras cuantizar a 24 bits. Para las entradas a 44,1 y 96 kHz se comparó con la senoide ideal a 48 kHz. Los errores máximos interiores fueron inferiores a 0,000037 y 0,00000016 respectivamente. No es una caracterización espectral exhaustiva.
+- Se probó el cambio entre monitor virtual 7.1.4, estéreo y binaural. Se verificaron pausa, reinicio de los medidores, edición y deshacer. El ejemplo de análisis de pares recuperó −42°.
+
+## ADM
+
+| Archivo generado | Contenido | Verificación |
+| --- | --- | --- |
+| Spatial-ADM.wav | 16 s, 48 kHz, 24 bits, 17 canales, 39 196 178 bytes | MediaInfo reconoce Dolby Atmos Master v1 y dbmd. Cavern identificó 10 canales de cama y 7 objetos. Se compararon todas las posiciones XYZ. |
+| Variante con enrutamiento | 15 canales, 25 fps, piano en la cama y LFE activo | MediaInfo detectó 25 fps. Cavern leyó la cama y 5 objetos. Se comprobó señal en la cama y el LFE. |
+| Prueba de capacidad | 0,5 s de 72 pistas estéreo, 13 pares asignados a la cama | 10 canales de cama y 118 objetos. MediaInfo y Cavern leyeron el archivo. |
+| ADM de intercambio | 7 emisores polares sin cama | EBU ADM Renderer en modo estricto, render a sistema 4+5+0 con código de salida 0. |
+
+En los tres archivos con cama, MediaInfo no comunicó errores de conformidad. Se verificaron tamaño RIFF, frecuencia, profundidad, alineación y tamaño de datos, referencias de pista y paquete de chna frente al XML, longitud y suma de comprobación de los segmentos dbmd. Cavern generó señal con energía finita y no nula en cada caso. Se comparó la posición de cada emisor con las posiciones de los bloques de ADM, con el cambio de ejes de Cavern y tolerancia absoluta de 0,000002. El signo de Y en ADM es positivo al frente. Las dos pistas de la demo por debajo de la horizontal se exportan en Z = 0 para el perfil con cama.
+
+Para repetir la inspección se puede abrir la demo sin cambiar los ajustes, exportar ADM BWF con cama y ejecutar `mediainfo --Full Spatial-ADM.wav`. Para el perfil de intercambio usar `ear-render --strict -s 4+5+0 ebu.wav salida.wav`. Un lector que reconoce los metadatos no sustituye la aceptación del máster por el destinatario.
+
+## Sonoridad de la demo binaural final
+
+| Medición | Aplicación | FFmpeg ebur128 |
+| --- | ---: | ---: |
+| Integrada | −37,9 LUFS | −37,9 LUFS |
+| Rango | 0,7 LU | 0,9 LU |
+| Pico real | −25,0 dBTP | −25,0 dBTP |
+
+Se midieron los 16 segundos de la demo final. El rango puede diferir por el muestreo temporal de ventanas y los percentiles. La demo instrumental produjo falsos positivos en el detector de voz. No se debe usar esa estimación para certificar diálogo. Para comparar el archivo binaural se ejecutó `ffmpeg -i bin.wav -af ebur128=peak=true -f null -`.
+
+## Interfaz
+
+Se verificaron el arranque sin red después de instalar la caché, los tres idiomas, ambos temas, el transporte y el acceso a la exportación en pantalla estrecha. Los iconos son dibujos propios, contrastados con la interfaz de Música publicada por Apple. El material CSS es una recreación web.
+
+Se ejecutaron 16 gestos de redimensionamiento, uno por esquina en la lista, el inspector, la ventana de sonoridad y el diálogo de exportación. Se comprobó el cambio de 9 píxeles de ancho y 10 de alto, la desaparición de la marca al soltar y el desplazamiento completo después de mantener pulsada una esquina. El tema oscuro persistió después de recargar.
+
+
+Versión 1.1. Se verificaron el transporte, el historial, el tinte, la oclusión y las cuatro esquinas. Se repitió la importación de 72 pistas y la validación en Cavern de 128 canales. El ADM de la demo coincide byte a byte con la versión anterior.

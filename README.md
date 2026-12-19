@@ -1,54 +1,50 @@
-# Spatial Stem Mixer 0.5.0
+# Spatial Mixer 1.1
 
-Mezclador local para stems mono y estéreo. El navegador decodifica el audio a PCM flotante y mantiene las pistas en memoria. La demo inicial contiene cinco stems sintéticos y dura 16 segundos. La primera importación válida sustituye la demo. Las siguientes se suman a la sesión.
+Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura 16 s. El primer lote WAV válido sustituye la demo. Las pistas nuevas se suman a la sesión. El audio se procesa en el dispositivo. No se incluyen los programas ni los algoritmos comerciales de Dolby o Apple.
 
-## Instalación y actualización
+## Abrir y guardar
 
-En GitHub Pages sustituye los archivos de la versión anterior por todo el contenido de esta carpeta. Conserva los nombres, en especial el de kemar.bin. Abre la URL HTTPS en Safari, recarga una vez y usa Compartir y Agregar a pantalla de inicio. Si ves 0.4, cierra la pestaña y vuelve a abrirla. El nuevo service worker retira las cachés antiguas del mezclador. El almacenamiento sin conexión y la continuidad en segundo plano dependen de iPadOS y del alojamiento.
+Descomprime el ZIP y ejecuta `python3 -m http.server 3000` en la carpeta que contiene index.html. Abre http://localhost:3000. También puedes subir la carpeta completa a un alojamiento HTTPS estático, por ejemplo GitHub Pages. Carga en línea una vez para que el navegador pueda instalar el service worker. En iPadOS usa Safari y «Añadir a pantalla de inicio». Abrir index.html mediante file:// bloquea partes del motor. El sistema operativo controla el segundo plano y la retención de cachés.
 
-Para desarrollo local, ejecuta `python3 -m http.server 8080` desde esta carpeta y abre http://localhost:8080. Abrir el HTML directamente desde Archivos puede impedir la carga de los filtros.
+- El botón de barra lateral muestra las pistas. El idioma se guarda localmente. «…» abre la sesión, la ayuda y la prueba de elevación. En teléfonos toca el icono del panel para elegir pista.
+- Toca una esfera o una pista. Arrastra el fondo para orbitar, usa la rueda o pellizca para acercar. Arrastra con Mayús para cambiar únicamente la elevación. La vista superior coloca el frente arriba y L a la izquierda. Desde la vista 3D inicial se ve al oyente de frente en espejo, con L a la izquierda de la pantalla. Al orbitar, las marcas siguen sus paredes.
+- El cuadrado punteado activa la selección múltiple. El arrastre desplaza el grupo. Los campos numéricos y el radar aplican valores absolutos. M silencia, S activa solo y LFE envía una copia a −10 dB con paso bajo a 120 Hz en multicanal y en la cama ADM. Deshacer y rehacer incluyen la eliminación de pistas. Usa Ctrl o Cmd + Z y Mayús para rehacer.
+- Mueve los paneles desde la cabecera. Arrastra cualquiera de las cuatro esquinas para redimensionar. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Las marcas solo aparecen durante el gesto. Haz doble clic en la cabecera para restaurar posición y tamaño. El círculo dividido de la barra superior cambia el tema claro u oscuro y guarda la preferencia. El inspector y la barra lateral se alternan en pantallas estrechas.
+- Espacio controla la reproducción fuera de los campos y botones. La barra muestra el tiempo transcurrido y restante. Las pistas muestran máximos, mínimos y energía. El icono de auriculares carga referencias externas estéreo ya renderizadas. Para comparar usa el mismo punto de inicio.
+- Para guardar la sesión abre Exportar y guarda el JSON. Incluye valores de mezcla y parámetros de ADM. No contiene audio. Importa los mismos WAV y abre el JSON para restaurar. Las ediciones se pierden al recargar sin guardar.
+- Análisis estima el azimut, la apertura estéreo y la ganancia por mínimos cuadrados. Necesita una fuente y una referencia estéreo alineadas. El ejemplo incorporado recupera −42°. Dos canales no determinan altura, frente o fondo, reverberación ni movimiento.
 
-## Sesión
+## Motor y sonoridad
 
-- Abre el panel de pistas con el botón de tres líneas. En el menú de tres puntos encontrarás la prueba de elevación, los medidores y el restablecimiento de ajustes. Activa la reproducción desde la barra inferior. Toca la forma de onda para buscar, usa Espacio fuera de los controles o activa la repetición.
-- Cada stem tiene una o dos esferas. La pareja se edita como una pista. Arrastra para mover, toca en vacío para deseleccionar y arrastra el fondo para orbitar. La vista superior resulta útil para mover en planta. En vista frontal el arrastre modifica también la altura. Mayús y arrastre limita el movimiento a la altura. Usa pellizco o rueda para acercar.
-- El cuadrado punteado con un signo más activa la selección múltiple. Toca para añadir o retirar objetos. Un guion indica valores distintos. Escribe un valor o mueve un deslizador para igualar el parámetro seleccionado. El arrastre en la sala traslada el grupo dentro de los límites. Al salir del modo múltiple queda el último objeto activo. El pad circular fija posición absoluta. El botón de deshacer restaura parámetros, sin recuperar pistas eliminadas.
-- Los botones M, S y LFE controlan silencio, solo y envío al canal de efectos de baja frecuencia. LFE añade una copia a −10 dB filtrada a 120 Hz en los formatos multicanal. El envío es independiente de la señal principal. El máster inicial está a −3 dB y afecta también las exportaciones. Los indicadores son de pico de muestra y pueden perder transitorios breves.
-- Exportar permite guardar ajustes JSON. Para restaurarlos importa los mismos WAV y abre el JSON. Las referencias externas y los audios originales no se incluyen. Antes de cerrar, guarda los ajustes. No hay autoguardado ni automatización.
+Los WAV PCM estándar de 16, 24 y 32 bits y float de 32 bits se leen por páginas en workers. A la frecuencia nativa de la sesión no hay remuestreo. Se usa un filtro polifásico con ventana Blackman para otras tasas. Se programan páginas de 1 s con anticipación y un reloj común. Los convolucionadores KEMAR de direcciones idénticas se comparten sin reducir los coeficientes. Las fuentes no se envían a servidores. Algunos WAV poco comunes pequeños usan el decodificador nativo. Los archivos con cabeceras muy grandes, RF64 de entrada y los códecs comprimidos no están garantizados.
 
-## Posición y audición
+Son preferibles WAV a 48 kHz y conservar la pestaña visible. El rendimiento depende de la CPU, el almacenamiento, la memoria y el navegador. Una lectura tardía detiene el transporte con aviso para evitar canales desincronizados. El cambio de modo, el fin de bucle y la búsqueda reconstruyen el grafo y pueden tener una pausa. La importación de un lote nuevo reinicia el transporte.
 
-La distancia de 0 a 20 m es horizontal con escala gráfica logarítmica. El visor conserva X y Z cuando cambia la elevación. En un modelo geométrico exacto, subir en línea recta a distancia horizontal fija cambia la distancia euclidiana. Por eso el ángulo auditivo se controla por separado. A ±90° la respuesta binaural es idéntica en L y R para cualquier azimut. La distancia atenúa la señal en proporción inversa a partir de 1 m. No se añade filtro de aire ni reverberación.
+Binaural usa las respuestas KEMAR con ecualización de campo difuso, fase mínima, retardo interaural y transiciones de 24 ms. La región por debajo de −40° se extrapola. La distancia horizontal de 0 a 20 m se representa en escala logarítmica. La atenuación es inversa a partir de 1 m. La elevación es independiente. Estéreo usa paneo de potencia constante. La reproducción virtual traduce cada altavoz a KEMAR. Las salidas discretas requieren suficientes canales físicos expuestos por el navegador.
 
-Binaural aplica filtros propios derivados de las HRTF KEMAR, con ecualización de campo difuso, fase mínima, retardo interaural modelado, interpolación y fundidos de 24 ms. Se usa la misma fuente sincronizada para ambos canales. La tabla cubre −40° a +90° con mediciones. El tramo inferior extrapola a un perfil simétrico sintético para el nadir. La percepción depende del oyente y los audífonos. Para comprobarla elige Sesión, Prueba de elevación. Prueba a nivel bajo, sin otra espacialización del sistema.
+Pulsa el indicador de salida inferior para abrir Sonoridad. Los botones cambian también la escucha y reinician la medición. En modo virtual se mide el bus multicanal antes de KEMAR y con la ganancia máster. En binaural se mide la salida estéreo filtrada. Las barras del transporte muestran los dos primeros canales de salida. Las barras S y M usan la escala de −60 a 0. Los medidores de canal muestran pico de muestra.
 
-Estéreo usa paneo de potencia constante según la componente lateral. Los modos virtuales distribuyen cada emisor entre altavoces y los escuchas por audífonos con KEMAR. Los discretos requieren que el navegador exponga suficientes salidas físicas. El orden de canales se muestra en Exportar. Comprueba la asignación de tu interfaz antes de mezclar. Los formatos convencionales aquí incluidos carecen de altavoces debajo del oyente. Las elevaciones negativas se distribuyen en el plano inferior disponible. El botón de altavoces muestra la disposición elegida o 7.1.4 como guía.
+- Ponderación K y ventanas solapadas de 400 ms y 3 s. Integrada con umbral absoluto de −70 LUFS y relativo de −10 LU. LRA con umbral relativo de −20 LU y percentiles 10/95. Pico real estimado por interpolación FIR 4×. La primera medición completa de LRA requiere al menos dos ventanas de corto plazo válidas.
+- La detección de voz usa WebRTC VAD a 48 kHz en tramas de 10 ms y calcula una estimación de sonoridad sobre ventanas con mayoría de voz. Puede confundir música con conversación. No equivale a Dolby Dialogue Intelligence. Para medir un programa reinicia el medidor y reproduce una sola vez de principio a fin. Los saltos y bucles acumulan lo reproducido.
+- El análisis usa AudioWorklet, workers y WebAssembly. Los valores son orientativos y deben contrastarse con medición certificada antes de entrega profesional.
 
-Dolby y Apple son entradas para referencias WAV estéreo ya renderizadas fuera de la app. El botón de audífonos permite cargarlas. Usa el mismo punto de inicio. Cambiar la referencia conserva el tiempo con una pausa de conmutación. Los cambios a la sesión no alteran las referencias.
+## Exportar
 
-## Exportaciones
+Las exportaciones son PCM de 24 bits, sin normalización, limitador ni dither. Revisa si hay recorte. El máster inicial es −3 dB. Se aplican distancia, ganancia, silencio y solo. Las referencias externas quedan fuera. Los formatos multicanal muestran el orden en la ventana de exportación. Para configuraciones sin una máscara WAV estándar inequívoca se usa máscara cero. Archivos de gran tamaño usan BW64 para ADM o RF64 para PCM. La escritura directa por bloques depende de la API de archivos del navegador. Para proyectos grandes se recomienda esa opción en Chromium de escritorio.
 
-Se exporta el estado actual de la sala con ganancia, distancia, mute y solo, sin efectos de la referencia externa. El render crea bloques de PCM de 24 bits a la frecuencia de la sesión, preferentemente 48 kHz. La salida no tiene limitador, normalización ni dither. Si indica recorte, baja el nivel y repite. En sesiones largas el dispositivo puede agotar la memoria.
+1. **ADM BWF · Atmos 7.1.2 + Objects (β)**. Perfil de intercambio con PCM a 48 kHz, bext, axml, chna y dbmd. Cama de 10 canales en orden L, R, C, LFE, Lss, Rss, Lrs, Rrs, Lts, Rts y hasta 118 objetos mono. Una pista estéreo produce dos objetos. Cada objeto tiene nombre, pista, duración, coordenadas cartesianas y tamaño. X positivo apunta a la derecha, Y positivo al frente y Z positivo hacia arriba. El radio horizontal es el del visor normalizado a escala de sala. Z se limita al intervalo 0–1. Las elevaciones negativas pasan a 0. Las coordenadas son estáticas durante todo el archivo.
+2. **Metadatos ADM** en el inspector cambia asignación a cama, tamaño, modo binaural y exclusión de ajustes de downmix para la selección. El exportador ofrece frecuencia de fotogramas, modo binaural de cama y modos de reducción. Estas preferencias son metadatos de entrega. El monitor propio no reproduce los algoritmos Dolby. Para 72 pistas estéreo sobran 26 emisores sobre el presupuesto de 118. Se puede asignar explícitamente un mínimo de 13 pares a la cama. Esta suma pierde el control individual de esos pares en el archivo exportado. No modifica los WAV de origen.
+3. **ADM · BWF / BW64**. Intercambio polar para EBU, sin cama, dbmd ni LFE separado, hasta 144 emisores. Distancia unitaria con atenuación impresa y azimut positivo hacia la izquierda. El EBU ADM Renderer 2.1.0 rechaza las referencias simultáneas a canal y paquete del perfil con cama. Para esa herramienta elige esta variante.
+4. **Binaural, estéreo y PCM** generan mezclas de canales convencionales. Ningún modo codifica JOC, TrueHD, AC-4, MP4 ni DAMF.
 
-| Formato | Orden o contenido |
-| --- | --- |
-| Estéreo / binaural | L R |
-| 5.1 | L R C LFE Ls Rs |
-| 7.1 | L R C LFE Lrs Rrs Ls Rs |
-| 5.1.4 | L R C LFE Ls Rs Ltf Rtf Ltr Rtr |
-| 7.1.4 | L R C LFE Lrs Rrs Ls Rs Ltf Rtf Ltr Rtr |
-| ADM en BW64 experimental | 48 kHz, hasta 128 emisores estáticos, un canal mono por emisor, metadatos axml y chna |
+La comprobación con MediaInfo y Cavern está en PRUEBAS.md. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
 
-El ADM usa azimut positivo hacia la izquierda según la convención ADM, elevación con signo y distancia unitaria. La atenuación de distancia se imprime en el PCM. Cada pareja estéreo se separa en objetos L y R. No se genera cama, canal LFE separado, automatización temporal, metadatos dbmd, DAMF, MP4 Atmos, JOC ni TrueHD. La compatibilidad con software Dolby o Apple queda sin validar. No uses este archivo como máster de entrega sin comprobarlo en el software de destino.
+## Diseño y atribuciones
 
-## Análisis de pares
 
-Carga la fuente sin paneo y una referencia estéreo alineada muestra a muestra. El análisis minimiza el error cuadrático en la duración común para un azimut frontal, anchura y nivel constantes. El resultado incluye porcentaje de energía explicada y error relativo. El ejemplo interno permite comprobar el cálculo con −42°. Para comparar un ajuste añadido a una sesión existente, usa Solo en la pista nueva y Estéreo. El ajuste no recupera altura, frente o fondo, cambios temporales, retardos ni convoluciones y no garantiza un downmix idéntico en otro renderer.
+- Apple, [Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/), [Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/) y [macOS Tahoe 26](https://www.apple.com/newsroom/2025/06/macos-tahoe-26-makes-the-mac-more-capable-productive-and-intelligent-than-ever/). Se estudiaron fotogramas y capturas. No se incorporan a la aplicación.
+- [Dolby Atmos Renderer](https://professional.dolby.com/product/dolby-atmos-content-creation/dolby-atmos-renderer/), [ADM EBU](https://adm.ebu.io/), [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770), [EBU R 128](https://tech.ebu.ch/publications/r128). Para la interoperabilidad se consultaron las implementaciones públicas de [MediaInfoLib](https://github.com/MediaArea/MediaInfoLib) y [Cavern](https://github.com/VoidXH/Cavern).
+- HRTF Measurements of a KEMAR Dummy-Head Microphone, Bill Gardner y Keith Martin, © 1994 MIT Media Laboratory. Filtros aportados por el proyecto original derivados de MIT_KEMAR_normal_pinna.sofa. [Fuente](https://sound.media.mit.edu/resources/KEMAR.html).
+- [WebRTC VAD, port de Echogarden](https://github.com/echogarden-project/fvad-wasm) 0.2.0. Archivos fvad.js y fvad.wasm, licencia en LICENSE-fvad.txt.
 
-## Créditos y documentación
-
-HRTF Measurements of a KEMAR Dummy-Head Microphone, Bill Gardner y Keith Martin, MIT Media Lab. Datos originales © 1994 MIT Media Laboratory. Se distribuyen filtros derivados del archivo MIT_KEMAR_normal_pinna.sofa. Los datos originales son de libre uso con atribución a los autores en aplicaciones comerciales o de investigación.
-
-- https://sound.media.mit.edu/resources/KEMAR.html
-- https://adm.ebu.io/guidelines/tutorial/format_part.html
-- https://adm.ebu.io/guidelines/tutorial/content_part.html
+La versión 1.1 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los símbolos son dibujos propios. El control de audífonos solicita el glifo local de SF Pro Bold si está disponible. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los cinco vídeos aportados.

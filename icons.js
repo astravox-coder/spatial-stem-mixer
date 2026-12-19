@@ -1,0 +1,82 @@
+'use strict';
+// Original 24-unit optical masters. Solid playback marks use closed paths,
+// not a stroke around a polygon, so rounded corners survive at small sizes.
+const solidIcons={
+ play:'M4.15 3.23C4.15 1.37 5.39.75 6.96 1.68L21.5 10.18C23.04 11.08 23.04 12.92 21.5 13.82L6.96 22.32C5.39 23.25 4.15 22.63 4.15 20.77Z',
+ pause:'M4.02 3.06Q4.02 1.4 5.68 1.4H8.72Q10.38 1.4 10.38 3.06V20.94Q10.38 22.6 8.72 22.6H5.68Q4.02 22.6 4.02 20.94ZM13.62 3.06Q13.62 1.4 15.28 1.4H18.32Q19.98 1.4 19.98 3.06V20.94Q19.98 22.6 18.32 22.6H15.28Q13.62 22.6 13.62 20.94Z',
+ stop:'M5.5 2.8H18.5Q21.2 2.8 21.2 5.5V18.5Q21.2 21.2 18.5 21.2H5.5Q2.8 21.2 2.8 18.5V5.5Q2.8 2.8 5.5 2.8Z',
+ phones:'M1.42 12.2C1.42 5.14 5.53 1.04 12 1.04S22.58 5.14 22.58 12.2C22.58 15.88 21.37 19.57 19.79 21.6Q18.83 22.8 17.61 22.18L16.42 22.83C14.79 23.26 13.82 22.66 13.98 21.04L15.47 14.82C15.91 13.13 17.38 12.69 19.94 13.69C20.38 7.15 17.53 3.58 12 3.58S3.62 7.15 4.06 13.69C6.62 12.69 8.09 13.13 8.53 14.82L10.02 21.04C10.18 22.66 9.21 23.26 7.58 22.83L6.39 22.18Q5.17 22.8 4.21 21.6C2.63 19.57 1.42 15.88 1.42 12.2Z',
+ theme:'M23 12A11 11 0 1 1 1 12 11 11 0 1 1 23 12ZM12 2.84A9.16 9.16 0 0 1 12 21.16ZM16.27 12A4.27 4.27 0 1 1 7.73 12 4.27 4.27 0 0 1 16.27 12Z',
+ dots:'M5.86 12a1.91 1.91 0 1 1-3.82 0 1.91 1.91 0 1 1 3.82 0m8.05 0a1.91 1.91 0 1 1-3.82 0 1.91 1.91 0 1 1 3.82 0m8.05 0a1.91 1.91 0 1 1-3.82 0 1.91 1.91 0 1 1 3.82 0',
+ speaker:'M7.4 1.2H16.6Q20 1.2 20 4.6V19.4Q20 22.8 16.6 22.8H7.4Q4 22.8 4 19.4V4.6Q4 1.2 7.4 1.2ZM13.85 6.1a1.85 1.85 0 1 0-3.7 0 1.85 1.85 0 1 0 3.7 0M17 15a5 5 0 1 0-10 0 5 5 0 1 0 10 0M15.4 15a3.4 3.4 0 1 0-6.8 0 3.4 3.4 0 1 0 6.8 0'
+};
+const lineIcons={
+ loop:'M2.42 12.75V10.9C2.42 7.79 4.26 5.95 7.48 5.95H17.58M14.32 2.64L17.98 5.95 14.32 9.25M21.58 11.25V13.1C21.58 16.21 19.74 18.05 16.52 18.05H6.42M9.68 21.36L6.02 18.05 9.68 14.75',
+ menu:'M5.11 3.88H18.89C21.51 3.88 22.58 4.95 22.58 7.57V16.43C22.58 19.05 21.51 20.12 18.89 20.12H5.11C2.49 20.12 1.42 19.05 1.42 16.43V7.57C1.42 4.95 2.49 3.88 5.11 3.88ZM8.85 4.36V19.64',
+ out:'M7.06 8.47H6.12C4.45 8.47 3.65 9.28 3.65 10.95V19.49C3.65 21.16 4.45 21.96 6.12 21.96H17.88C19.55 21.96 20.35 21.16 20.35 19.49V10.95C20.35 9.28 19.55 8.47 17.88 8.47H16.94M12 14.92V1.58M7.98 5.41 12 1.54 16.02 5.41',
+ importFile:'M7.52 5.64H6.06Q3.44 5.64 3.44 8.26V18.93Q3.44 21.55 6.06 21.55H17.94Q20.56 21.55 20.56 18.93V8.26Q20.56 5.64 17.94 5.64H16.48M12 1.72V15.58M7.88 11.72 12 15.69 16.12 11.72',
+ plus:'M3.69 12H20.31M12 3.69V20.31',minus:'M3.7 12H20.3',x:'M5.07 5.07L18.93 18.93M18.93 5.07L5.07 18.93',
+ down:'M4.9 8.85L12 15.98 19.1 8.85',up:'M4.9 15.15L12 8.02 19.1 15.15',
+ box:'M8.96 3.88 11.14 2.62Q12 2.12 12.86 2.62L15.04 3.88M12 2.54V5.98M8.96 19.98 11.14 21.24Q12 21.74 12.86 21.24L15.04 19.98M12 21.4V18.1M9.03 10.8 12 12.5 14.97 10.8M12 12.5V15.57M3.16 10.36V7.61Q3.16 6.64 4.01 6.15L6.18 4.9M3.53 6.65 6.26 8.22M20.84 10.36V7.61Q20.84 6.64 19.99 6.15L17.82 4.9M20.47 6.65 17.74 8.22M3.16 13.9V16.35Q3.16 17.34 4.01 17.83L6.18 19.08M3.53 17.39 6.26 15.82M20.84 13.9V16.35Q20.84 17.34 19.99 17.83L17.82 19.08M20.47 17.39 17.74 15.82',
+ compare:'M1.85 10.23V13.77M5.91 6.52V17.48M9.97 2.39V21.61M14.03 7.18V16.82M18.09 4.46V19.54M22.15 9.19V14.81',
+ sliders:'M1.8 5.35H10M18.7 5.35H22.2M1.8 12H4.97M13.67 12H22.2M1.8 18.65H11.7M20.4 18.65H22.2',
+
+ reset:'M4.25 3.39V9.4H10.24M4.48 9.11A8.52 8.52 0 1 1 4.18 15.03',
+ focus:'M2.4 8V6Q2.4 2.4 6 2.4H8M16 2.4H18Q21.6 2.4 21.6 6V8M21.6 16V18Q21.6 21.6 18 21.6H16M8 21.6H6Q2.4 21.6 2.4 18V16M15.6 12A3.6 3.6 0 1 1 8.4 12 3.6 3.6 0 1 1 15.6 12',
+ trash:'M3.33 5.38H20.67M8.62 5.26V3.84Q8.62 1.96 10.52 1.96H13.48Q15.38 1.96 15.38 3.84V5.26M5.07 5.76 5.94 19.74Q6.03 21.93 8.13 21.93H15.87Q17.97 21.93 18.06 19.74L18.93 5.76',
+
+ front:'M5.8 5.3H18.2Q22 5.3 22 9.1V14.9Q22 18.7 18.2 18.7H5.8Q2 18.7 2 14.9V9.1Q2 5.3 5.8 5.3ZM2.3 14.8H21.7',
+ multi:'M6.9 2.55H5.25Q2.55 2.55 2.55 5.25V6.9M9.6 2.55H14.4M17.1 2.55H18.75Q21.45 2.55 21.45 5.25V6.9M21.45 9.6V14.4M21.45 17.1V18.75Q21.45 21.45 18.75 21.45H17.1M14.4 21.45H9.6M6.9 21.45H5.25Q2.55 21.45 2.55 18.75V17.1M2.55 14.4V9.6',
+ help:'M22.1 12A10.1 10.1 0 1 1 1.9 12 10.1 10.1 0 1 1 22.1 12M8.95 9.04C9.06 7.4 10.32 6.46 12.14 6.46 14 6.46 15.18 7.53 15.18 9.04 15.18 11.65 11.82 11.47 11.82 13.96M11.83 17.5V17.63',
+ meta:'M22.1 12A10.1 10.1 0 1 1 1.9 12 10.1 10.1 0 1 1 22.1 12M10.43 10.48H12.35V17.26M10.42 17.26H14.1M12.06 6.81V6.96',
+ mono:'M19.2 12A7.2 7.2 0 1 1 4.8 12 7.2 7.2 0 1 1 19.2 12',
+ stereo:'M14.24 12a6.53 6.53 0 1 1-13.06 0 6.53 6.53 0 1 1 13.06 0M22.82 12a6.53 6.53 0 1 1-13.06 0 6.53 6.53 0 1 1 13.06 0'
+};
+// Shared geometry keeps the reflected pair and the optical margins identical.
+solidIcons.spatial='M11.26 2.54Q12 1.49 12.74 2.54L15.31 6.01Q16.07 7.11 14.72 7.11H12.89V13.87L18.37 16.6L19.25 14.96Q19.94 13.84 20.55 15.02L22.68 19.5Q23.19 20.62 21.92 20.75L17.13 21.24Q15.76 21.38 16.4 20.17L17.52 18.19L12 15.42L6.48 18.19L7.6 20.17Q8.24 21.38 6.87 21.24L2.08 20.75Q.81 20.62 1.32 19.5L3.45 15.02Q4.06 13.84 4.75 14.96L5.63 16.6L11.11 13.87V7.11H9.28Q7.93 7.11 8.69 6.01Z';
+solidIcons.undo='M23 12A11 11 0 1 1 1 12 11 11 0 1 1 23 12ZM9.55 6.52Q10.12 5.94 10.71 6.52T10.71 7.68L9.01 9.31H13.42C18.96 9.31 18.96 17.62 13.42 17.62H11.72A.81.81 0 1 1 11.72 16H13.41C16.82 16 16.82 10.93 13.41 10.93H9.01L10.71 12.56Q11.29 13.14 10.71 13.72T9.55 13.72L6.57 10.76Q5.95 10.12 6.57 9.48Z';
+solidIcons.redo=solidIcons.undo;
+lineIcons.glass='M14.42 17.06V18.08Q14.42 21.64 10.86 21.64H5.92Q2.36 21.64 2.36 18.08V13.14Q2.36 9.58 5.92 9.58H6.94M13.14 2.36H18.08Q21.64 2.36 21.64 5.92V10.86Q21.64 14.42 18.08 14.42H13.14Q9.58 14.42 9.58 10.86V5.92Q9.58 2.36 13.14 2.36Z';
+solidIcons.glassFill='M6.97 8V6.16Q6.97 2.34 10.8 2.34H17.91Q21.66 2.34 21.66 6.16V13.25Q21.66 17 17.91 17H16.43V12.6Q16.43 7.95 11.73 7.95ZM2.34 13.28Q2.34 9.52 6.11 9.52H11.05Q14.86 9.52 14.86 13.28V17.89Q14.86 21.66 11.05 21.66H6.11Q2.34 21.66 2.34 17.89Z';
+const detailIcons={
+ trash:'<path stroke-width="1.21" d="M8.88 8.43 9.21 18.68M12 8.43V18.68M15.12 8.43 14.79 18.68"/>',
+ menu:'<path stroke-width="1.21" d="M4.21 8.02H6.19M4.21 10.5H6.19M4.21 12.98H6.19"/>',
+ top:[2.06,13.64].flatMap(y=>[2.06,13.64].map(x=>`<rect x="${x}" y="${y}" width="8.3" height="8.3" rx="1.86"/>`)).join(''),
+ sliders:[[14.35,5.35],[9.32,12],[16.05,18.65]].map(([x,y])=>`<rect x="${x-2.4}" y="${y-1.81}" width="4.8" height="3.62" rx="1.68"/>`).join(''),
+ multi:'<path d="M8.1 12H15.9M12 8.1V15.9" stroke-linecap="round" stroke-width="2.28"/>'
+};
+const weights={menu:1.98,box:1.77,top:2.32,sliders:1.7,loop:2.43,compare:2.25,down:2.4,up:2.4,plus:2.18,minus:2.18,x:2.25,multi:2.42,importFile:2.1,out:2.1,trash:1.78};
+function icon(name,size=19){
+ const solid=solidIcons[name],d=solid||lineIcons[name];
+ const path=d?`<path d="${d}" ${name==='redo'?'transform="translate(24 0) scale(-1 1)"':''}/>`:'';
+ return `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${solid?'currentColor':'none'}" fill-rule="evenodd" stroke="${solid?'none':'currentColor'}" stroke-width="${weights[name]||2}" stroke-linecap="${name==='multi'?'butt':'round'}" stroke-linejoin="round">${path}${detailIcons[name]||''}</svg>`
+}
+
+// Ask the locally installed system font for "headphones" at Bold weight.
+// No SF font or exported Apple artwork is bundled. Check the glyph before
+// replacing the portable drawing since the private-use range varies by OS.
+async function useDeviceHeadphones(){
+ const host=document.querySelector('#refs svg');
+ if(!host)return;
+ await document.fonts.ready;
+ const glyph=String.fromCodePoint(0x100448);
+ const test=document.createElement('canvas');test.width=test.height=160;
+ const c=test.getContext('2d',{willReadFrequently:true});
+ for(const family of ['-apple-system','BlinkMacSystemFont','"SF Pro Text"','"SF Pro"','system-ui']){
+  c.clearRect(0,0,160,160);c.font='700 86px '+family;
+  const m=c.measureText(glyph),left=m.actualBoundingBoxLeft,top=m.actualBoundingBoxAscent;
+  const w=left+m.actualBoundingBoxRight,h=top+m.actualBoundingBoxDescent;
+  if(!(w>55&&h>58&&w/h>.88&&w/h<1.14))continue;
+  c.fillText(glyph,8+left,8+top);
+  const alpha=c.getImageData(8,8,Math.round(w),Math.round(h)).data;
+  function covered(x,y){return alpha[4*(Math.round(y*h)*Math.round(w)+Math.round(x*w))+3]>105}
+  if(!covered(.5,.06)||!covered(.06,.53)||!covered(.94,.53)||!covered(.22,.81)||!covered(.78,.81)||covered(.5,.48)||covered(.5,.88)||covered(.08,.08))continue;
+  const edge=Math.max(w,h)*1.085;
+  const text=document.createElementNS(host.namespaceURI,'text');
+  text.setAttribute('x',left+(edge-w)/2);text.setAttribute('y',top+(edge-h)/2);
+  text.style.font='700 86px '+family;text.textContent=glyph;
+  host.setAttribute('viewBox','0 0 '+edge+' '+edge);host.replaceChildren(text);
+  host.dataset.source='headphones.bold';return
+ }
+ host.dataset.source='portable'
+}

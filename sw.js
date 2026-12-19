@@ -1,5 +1,5 @@
-const CACHE='spatial-stem-mixer-050-v3';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg','./style.css','./engine.js','./scene.js','./mixer.js','./pairs.js','./output.js','./kemar.bin'];
+const CACHE='spatial-stem-mixer-110-r5';
+const ASSETS=['./', './inter-latin-wght-normal.woff2', './LICENSE-Inter.txt', './optics.js', './gestures.js', './envelope.js', './LICENSE-fvad.txt', './adm.js', './engine.js', './fvad.js', './fvad.wasm', './glass.js', './head.js', './icon.svg', './icons.js', './index.html', './kemar.bin', './locale.js', './loudness.js', './manifest.webmanifest', './meter-ui.js', './mixer.js', './output.js', './paging.js', './pairs.js', './pcm-worker.js', './scene.js', './orbs.js', './style.css', './tap.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('spatial-stem-mixer-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

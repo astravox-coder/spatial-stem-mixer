@@ -26,7 +26,7 @@ function stopPreview(){if(preview){preview.end();preview=null}for(let name of ['
 function drawPair(){
  for(let [i,f] of [['A',pairA],['B',pairB]]){
  $(i==='A'?'openDry':'openWet').textContent=f?.name||'Elegir WAV';
- wave($('wave'+i),f?(f.peaks??=peaks(f.audio)):new Float32Array(10),i==='A'?colors[1]:colors[0])
+ wave($('wave'+i),f?(f.peaks??=peaks(f.audio)):new Float32Array(10),i==='A'?ink('#515765','#cbcdd4'):'#0086ff')
  }
  $('solve').disabled=!(pairA&&pairB)
 }
@@ -40,7 +40,7 @@ $('solve').onclick=()=>{
  let {az,width,level,fit,err,diff}=estimate(pairA.audio,pairB.audio);
  fitTrack=track(pairA,{az,width,level,d:1,el:0});
  $('results').hidden=false;$('stats').innerHTML=[['Azimut',az+'°'],['Anchura',width+'°'],['Ganancia',level.toFixed(1)+' dB'],['Ajuste',fit.toFixed(1)+' %'],['Error relativo',err<1e-12?'≤ −120 dB':(10*Math.log10(err)).toFixed(1)+' dB']].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('');
- $('note').textContent=(diff>.001?'Duraciones distintas. Solo se analizó la parte común. ':'')+(fit<80?'Coincidencia baja. Comprueba alineación, efectos y automatización. ':'')+'El porcentaje indica energía explicada por el modelo. La comparación usa el mismo nivel de escucha en las tres versiones.';
+ $('note').textContent=(diff>.001?tr('Duraciones distintas. Solo se analizó la parte común.')+' ':'')+(fit<80?tr('Coincidencia baja. Comprueba alineación, efectos y automatización.')+' ':'')+tr('El porcentaje indica energía explicada por el modelo. La comparación usa el mismo nivel de escucha en las tres versiones.');
  $('results').scrollIntoView({block:'nearest'})
  }catch(e){toast(e.message)}
 };
@@ -66,4 +66,4 @@ $('silence').onclick=stopPreview;
 $('apply').onclick=()=>{insertTracks([track(pairA,{az:fitTrack.az,d:1,width:fitTrack.width,level:fitTrack.level})]);setMode('st');toast('Ajuste añadido · escucha estéreo')};
 buildControls($('controls'),null);demo();meters();
 addEventListener('resize',()=>{fitInspector();draw();drawWaves();if(!$('pair').hidden)drawPair()});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{});

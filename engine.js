@@ -1,7 +1,15 @@
 'use strict';
+let darkMode=false;
+try{darkMode=localStorage.spatialTheme==='dark'}catch{}
+document.documentElement.classList.toggle('dark',darkMode);
+
 const $=id=>document.getElementById(id),clamp=(v,l,h)=>Math.min(h,Math.max(l,v)),rad=Math.PI/180,wrap=a=>((a+180)%360+360)%360-180,db=g=>20*Math.log10(Math.max(1e-10,g)),amp=d=>10**(d/20);
 const speakers={L:[-30,0],R:[30,0],C:[0,0],LFE:[0,-25],Lrs:[-145,0],Rrs:[145,0],Ls:[-105,0],Rs:[105,0],Ltf:[-45,45],Rtf:[45,45],Ltr:[-135,45],Rtr:[135,45]};
 const layouts={'5.1':['L','R','C','LFE','Ls','Rs'],'7.1':Object.keys(speakers).slice(0,8),'5.1.4':['L','R','C','LFE','Ls','Rs','Ltf','Rtf','Ltr','Rtr'],'7.1.4':Object.keys(speakers)};
+Object.assign(speakers,{Lw:[-60,0],Rw:[60,0],Ltm:[-90,60],Rtm:[90,60]});
+for(const base of ['5.1','7.1'])layouts[base+'.2']=[...layouts[base],'Ltm','Rtm'];
+layouts['7.1.6']=[...layouts['7.1'],'Ltf','Rtf','Ltm','Rtm','Ltr','Rtr'];
+for(const n of [4,6])layouts['9.1.'+n]=[...layouts['7.1'],'Lw','Rw',...layouts['7.1.'+n].slice(8)];
 let stems=[],ctx,bank,masterDb=-3,mode='bin',playing=false,offset=0,epoch=0,loop=false,currentMix=null,refA=null,refD=null,loading=false;
 const loadBank=fetch('./kemar.bin').then(r=>r.arrayBuffer()).then(b=>{if(b.byteLength!==19*37*384*4)throw Error();bank=new Float32Array(b);return true}).catch(()=>false);
 function context(){
@@ -20,7 +28,7 @@ async function readFile(file,stereoOnly=false){
  if(audio.numberOfChannels>2||stereoOnly&&audio.numberOfChannels!==2)throw Error(stereoOnly?'Se necesita un WAV estéreo.':'Se admiten stems mono y estéreo.');
  return {name:file.name.replace(/\.wave?$/i,''),audio,bits,rate};
 }
-const defaults={az:0,el:0,d:3,width:45,level:0,mute:false,solo:false,lfe:false};
+const defaults={az:0,el:0,d:3,width:45,level:0,mute:false,solo:false,lfe:false,brm:3,size:0,bypass:false,toBed:false};
 function track(file,opts={}){return {...defaults,...file,...opts,id:Math.random().toString(36).slice(2),n:file.audio.numberOfChannels}}
 function sides(s){return s.n===1?[0]:[-1,1]}
 function direction(s,side){return [s.d===0&&s.el===0?0:wrap(s.az+side*s.width/2),s.el]}
@@ -30,7 +38,7 @@ function trim(s){return amp(s.level)/Math.max(1,s.d)*(s.n===2?Math.SQRT1_2:1)}
 function audible(s,list=stems){return !s.mute&&(!list.some(t=>t.solo)||s.solo)}
 // Equal-power crossfades between neighbouring loudspeakers on each ring.
 function matrix(az,el,layout){
- let out=layout.map(()=>0),height=layout.includes('Ltf')?clamp(el/45,0,1)*Math.PI/2:0;
+ let out=layout.map(()=>0),height=(layout.includes('Ltf')||layout.includes('Ltm'))?clamp(el/45,0,1)*Math.PI/2:0;
  for(let upper of [false,true]){
  const ring=layout.map((n,i)=>[speakers[n][0],i]).filter(([a,i])=>layout[i]!=='LFE'&&(speakers[layout[i]][1]>0)===upper).sort((a,b)=>a[0]-b[0]);
  if(!ring.length)continue;
@@ -85,7 +93,21 @@ function mixGraph(ac,list,profile,output,meters=false,master=masterDb){
  if(virtual){let splitter=ac.createChannelSplitter(layout.length);merger.connect(splitter);
  layout.forEach((name,i)=>{if(name!=='LFE'){let c=bFilter(ac,...speakers[name]);splitter.connect(c,i);c.connect(sum)}else{let g=ac.createGain();g.gain.value=Math.SQRT1_2;splitter.connect(g,i);g.connect(sum)}})}
  else if(discrete||profile==='st')merger.connect(sum);
- function source(audio){let node=ac.createBufferSource();node.buffer=audio;sources.push(node);return node}
+ // Linear convolution permits summing identical directions before the FIR.
+ // Gain and mute stay independent upstream of the shared kernels.
+ const kernels=new Map(),pages=pagedSources(ac);
+ function binauralSend(input,az,el){
+  const key=(Math.abs(el)===90?0:az)+','+el;
+  let kernel=kernels.get(key);
+  if(!kernel){const c=bFilter(ac,az,el);c.connect(sum);kernel={c,users:0};kernels.set(key,kernel)}
+  kernel.users++;
+  const g=ac.createGain();input.connect(g);g.connect(kernel.c);
+  return {g,release(){
+    input.disconnect(g);g.disconnect();
+    if(--kernel.users===0){kernel.c.disconnect();kernels.delete(key)}
+  }}
+ }
+ function source(audio){if(audio.file)return pages.input(audio);let node=ac.createBufferSource();node.buffer=audio;sources.push(node);return node}
  if(profile==='apple'||profile==='dolby'){const ref=profile==='apple'?refA:refD;if(!ref)throw Error('Carga primero la referencia.');source(ref.audio).connect(sum)}
  else for(let s of list){
  const src=source(s.audio),split=ac.createChannelSplitter(s.n);src.connect(split);
@@ -105,12 +127,12 @@ function mixGraph(ac,list,profile,output,meters=false,master=masterDb){
  const t=ac.currentTime;
  if(!first&&ac.state==='running'&&t-last<.032){clearTimeout(timer);timer=setTimeout(()=>change(),35);return}
  last=t;
- const c=bFilter(ac,az,el),g=ac.createGain();input.connect(c);c.connect(g);g.connect(sum);
+ const next=binauralSend(input,az,el),g=next.g;
  if(branch){
  let prev=branch;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.024);prev.g.gain.setValueAtTime(1,t);prev.g.gain.linearRampToValueAtTime(0,t+.024);
- setTimeout(()=>{try{input.disconnect(prev.c);prev.c.disconnect();prev.g.disconnect()}catch{}},100)
+ setTimeout(()=>{try{prev.release()}catch{}},100)
  }
- branch={c,g}
+ branch=next
  }else{
  const vals=profile==='st'?stereo(az,el):matrix(az,el,layout);
  if(first)gains=vals.map((v,i)=>{let g=ac.createGain();g.gain.value=v;input.connect(g);g.connect(merger,0,i);return g});
@@ -121,34 +143,38 @@ function mixGraph(ac,list,profile,output,meters=false,master=masterDb){
  change(true);voices.push({s,change,clear:()=>clearTimeout(timer)})
  })
  }
- return {sum,meter,sources,voices,start(when,at){for(let n of sources)if(n.buffer.duration>at)n.start(when,at)},end(){voices.forEach(v=>v.clear());for(let n of sources){try{n.stop();n.disconnect()}catch{}}sum.disconnect()}}
+ let tapSource=sum;
+ if(meters&&virtual){tapSource=ac.createGain();tapSource.channelCount=layout.length;tapSource.channelCountMode='explicit';tapSource.channelInterpretation='discrete';tapSource.gain.value=amp(master);merger.connect(tapSource)}
+ return {sum,tapSource,meter,sources,voices,prime:pages.prime,start(when,at){this.initTap?.(when);pages.start(when);for(let n of sources)if(n.buffer.duration>at)n.start(when,at)},end(){this.disconnectTap?.();pages.stop();voices.forEach(v=>v.clear());for(let n of sources){try{n.stop();n.disconnect()}catch{}}sum.disconnect()}}
 }
 function updateMix(items){if(currentMix)for(let v of currentMix.voices)if(!items||items.includes(v.s))v.change()}
 function lengthSec(){return mode==='dolby'?refD?.audio.duration||0:mode==='apple'?refA?.audio.duration||0:Math.max(0,...stems.map(s=>s.audio.duration))}
 function now(){return playing?clamp(offset+Math.max(0,ctx.currentTime-epoch),0,lengthSec()):offset}
-function halt(reset=true){
- offset=reset?0:now();playing=false;currentMix?.end();currentMix=null;transport()
+function halt(reset=true,internal=false){
+ if(!internal){playTicket++;loading=false}
+ offset=reset?0:now();playing=false;currentMix?.end();currentMix=null;transport();if(window.meterReady)paintReadout()
 }
 function route(){
  const dst=context().destination,n=mode.startsWith('d')&&mode!=='dolby'?layouts[mode.slice(1)].length:2;
- if(n>2&&dst.maxChannelCount<n)throw Error('El dispositivo no ofrece '+n+' salidas. Usa la sala virtual.');
+ if(n>2&&dst.maxChannelCount<n)throw Error(tr('El dispositivo no ofrece')+' '+n+' '+tr('salidas. Usa la sala virtual.'));
  if(dst.channelCount!==n)dst.channelCount=n;
  if(n>2&&dst.channelCount!==n)throw Error('El navegador no habilitó las salidas discretas.');
  dst.channelInterpretation=n>2?'discrete':'speakers';
 }
+let playTicket=0;
 async function start(at=offset){
- if(loading||!lengthSec())return;loading=true;
+ if(loading||!lengthSec())return;loading=true;const ticket=++playTicket;
  try{
- halt(false);const ac=context();await ac.resume();if(ac.state!=='running')throw Error('Vuelve a pulsar reproducir para activar el audio.');
+ halt(false,true);const ac=context();await ac.resume();if(ticket!==playTicket)return;if(ac.state!=='running')throw Error('Vuelve a pulsar reproducir para activar el audio.');
  if(mode==='bin'||mode.startsWith('v'))await loadBank;
- route();currentMix=mixGraph(ac,stems,mode,ac.destination,true);
- offset=at>=lengthSec()?0:Math.max(0,at);epoch=ac.currentTime+.06;currentMix.start(epoch,offset);playing=true;
- }catch(e){halt(false);toast(e.message)}finally{loading=false;transport()}
+ if(ticket!==playTicket)return;route();currentMix=mixGraph(ac,stems,mode,ac.destination,true);
+ offset=at>=lengthSec()?0:Math.max(0,at);const graph=currentMix;await Promise.all([graph.prime(offset),connectMeter(ac,graph,mode)]);if(graph!==currentMix)return;epoch=ac.currentTime+.12;currentMix.start(epoch,offset);playing=true;
+ }catch(e){if(ticket===playTicket){halt(false);toast(e.message)}}finally{if(ticket===playTicket){loading=false;transport()}}
 }
 function setMode(v){
- const old=mode,go=playing,t=now();halt(false);mode=v;
+ const old=mode,go=playing||loading,t=now();halt(false);resetMeter();mode=v;
  try{route()}catch(e){mode=old;route();toast(e.message)}
- $('mode').value=mode;offset=clamp(t,0,lengthSec());transport();draw();if(go)start(offset)
+ monitorNames=layouts[mode.slice(1)]||['L','R'];meterChannels();$('mode').value=mode;offset=clamp(t,0,lengthSec());transport();draw();if(go)start(offset)
 }
 function meterValues(){
  return currentMix?.meter.map(m=>{m.getFloatTimeDomainData(m.data);let peak=0;for(let x of m.data)peak=Math.max(peak,Math.abs(x));return db(peak)})||[]
