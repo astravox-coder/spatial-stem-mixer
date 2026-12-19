@@ -8,6 +8,7 @@ function modal(t,html){$('title').textContent=t;$('content').innerHTML=html;if(!
 $('dismiss').onclick=()=>$('modal').close();
 function formatTime(t,ms=false){const i=Math.floor(t*100+.0001),n=x=>String(x).padStart(2,'0');return n(Math.floor(i/6000))+':'+n(Math.floor(i/100)%60)+(ms?'.'+n(i%100):'')}
 function choose(s){
+ if(s&&!multi&&selected.has(s))selectionRings.repeat(s);
  if(!s||!multi)selected.clear();
  if(s){if(selected.has(s))selected.delete(s);else selected.add(s)}
  if(s&&innerWidth<960&&!multi)$('panel').hidden=true;
@@ -92,17 +93,39 @@ function confirmClear(items){
  $('yes').onclick=()=>{remember();halt();stems=stems.filter(s=>!items.includes(s));selected.clear();resetMeter();$('modal').close();refresh()}
 }
 function listTracks(){
- const list=$('tracks'),top=list.scrollTop;list.replaceChildren();$('count').textContent=stems.length+(isDemo&&stems.length?' · Demo':'');
- if(!stems.length)list.innerHTML='<p style="padding:16px">Importa stems WAV o abre la demo desde el menú de sesión.</p>';
+ const list=$('tracks'),top=list.scrollTop;
+ $('count').textContent=stems.length+(isDemo&&stems.length?' · Demo':'');
+ if(!stems.length){
+  list.innerHTML='<p style="padding:16px">Importa stems WAV o abre la demo desde el menú de sesión.</p>';
+  return
+ }
+ // Retain the actual buttons and waveform canvases across mix changes.
+ // Replacing them interrupts pointer animations and keyboard focus.
+ const rows=new Map(Array.from(list.children,row=>[row.item,row]));
+ for(const [item,row] of rows)if(!stems.includes(item))row.remove();
  stems.forEach((s,i)=>{
- const row=document.createElement('div');row.className='track'+(selected.has(s)?' sel':'');
+ let row=rows.get(s);
+ if(!row){
+ row=document.createElement('div');row.className='track';row.item=s;
  row.innerHTML='<button class="pick"><span class="num">'+String(i+1).padStart(2,'0')+'</span><span></span>'+icon(s.n===2?'stereo':'mono',16)+'</button><div class="sub"><canvas></canvas><div class="trackTools"><button title="Silenciar">M</button><button title="Solo">S</button></div><button class="fold" title="Controles de pista">'+icon(s.open?'up':'down',15)+'</button></div>';
- const [p,m,b,f]=row.querySelectorAll('button');p.children[1].textContent=s.name;p.title=isDemo?tr(s.name):s.name;
+ const [p,m,b,f]=row.querySelectorAll('button');p.children[1].textContent=s.name;
  p.onclick=()=>choose(s);row.querySelector('canvas').onclick=()=>choose(s);
- pressed(m,s.mute);pressed(b,s.solo);m.onclick=()=>toggleMute('mute',s);b.onclick=()=>toggleMute('solo',s);
+ m.onclick=()=>toggleMute('mute',s);b.onclick=()=>toggleMute('solo',s);
  f.onclick=()=>{s.open=!s.open;if(s.open&&!selected.has(s)){if(!multi)selected.clear();selected.add(s)}refresh()};
- if(s.open){let box=document.createElement('div');box.className='extra';buildControls(box,s);row.append(box)}
- list.append(row)
+ }
+ if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null);
+ const [p,m,b,f]=row.querySelectorAll('button');
+ const title=isDemo?tr(s.name):s.name;
+ if(p.title!==title){p.title=title;p.children[1].textContent=title}
+ const number=String(i+1).padStart(2,'0');
+ if(p.firstElementChild.textContent!==number)p.firstElementChild.textContent=number;
+ pressed(m,s.mute);pressed(b,s.solo);
+ const extra=row.querySelector('.extra');
+ if(!!s.open!==!!extra){
+  f.innerHTML=icon(s.open?'up':'down',15);
+  if(extra)extra.remove();
+  else{const box=document.createElement('div');box.className='extra';buildControls(box,s);row.append(box)}
+ }
  });list.scrollTop=top;drawWaves()
 }
 function refresh(){listTracks();highlightSelection()}
@@ -251,7 +274,7 @@ $('session').onclick=()=>{
  $('elevationTest').onclick=()=>{testHeight()};
  $('guide').onclick=()=>{$('help').click()}
 };
-$('help').onclick=()=>modal('Spatial Mixer · 1.1','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>');
+$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.2','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>');
 function demo(){
  halt();if(typeof resetMeter==='function'&&window.meterReady){resetMeter();monitorNames=['L','R'];meterChannels()}mode='bin';populateModes();isDemo=true;masterDb=-3;historyStack=[];redoStack=[];
  const rate=48000,duration=16,len=rate*duration;

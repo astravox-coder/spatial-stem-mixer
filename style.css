@@ -323,7 +323,7 @@ nav svg{width:18.5px;height:18.5px}
 #play.tapped:before{animation:playPulse .39s both}
 @keyframes playPulse{
  0%{opacity:.03;transform:scale(.76)}
- 18%{opacity:.14;transform:scale(1.085)}
+ 18%{opacity:.14;transform:scale(1.012)}
  46%{opacity:.062;transform:scale(.99)}
  100%{opacity:0;transform:scale(.97)}
 }
@@ -595,4 +595,52 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 @media(pointer:coarse){
  #dragbar .windowKeys button{width:33px;height:38px}
  #dragbar .windowKeys button:before{width:19px;height:19px}
+}
+
+/* Wordmark and optical alignment at compact widths. */
+.brand{display:block;white-space:nowrap;line-height:1.12}
+.brand small{display:block;font-size:11.5px;font-weight:510;letter-spacing:-.08px;opacity:.61;margin:3px 0 0 .6px}
+@media(max-width:799px){
+ .bar .workspaceTitle{gap:9px}
+ .brand{font-size:16px;letter-spacing:-.55px}
+ .brand small{font-size:10.5px}
+}
+@media(max-width:616px){
+ .bar nav button{font-size:0;min-width:41px;gap:0;padding:0}
+}
+@media(max-width:469px){
+ :root{--h:86px}
+ .bar{padding-top:24px}
+ .brand{position:absolute;left:50%;top:9px;transform:translateX(-50%);font-size:14.5px;letter-spacing:-.37px}
+ .brand small{display:inline;margin-left:3px;font-size:10.5px}
+}
+#rings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* Entrance repeats for newly opened controls, including dynamic dialogs. */
+@media(prefers-reduced-motion:no-preference){
+ button,input[type=file]{animation:controlIn 280ms ease-in-out}
+ @keyframes controlIn{
+  0%{scale:.94;animation-timing-function:ease-out}
+  32.142857%{scale:1.07}
+  64.285714%{scale:.989}
+  100%{scale:1}
+ }
+}
+
+/* Appearance switch. Keep the touch target separate from the round lens. */
+.actions #theme{position:relative;isolation:isolate;color:#121316}
+.actions #theme:before{
+ content:"";position:absolute;width:calc(100% - 4px);aspect-ratio:1;z-index:-1;border-radius:50%;
+ background-color:#ffffffe6;box-shadow:0 1px 3px #13152013,inset 0 .55px 1px #fff
+}
+.dark .actions #theme{color:white}
+.dark .actions #theme:before{
+ background-color:#ffffff20;box-shadow:0 1px 3px #0002,inset 0 .65px 1px #fffb,inset 0 -.5px 2px #fff3
+}
+.actions #theme.pressing:before{background-color:white}
+@media(prefers-reduced-motion:no-preference){
+ .actions #theme{transition:color .19s ease-in,background-color .16s}
+ .actions #theme:before{transition:background-color .33s cubic-bezier(.25,.08,.25,1),box-shadow .4s}
+ .actions #theme.pressing:before{transition-duration:.1s}
+ body{transition:background-color .44s cubic-bezier(.35,0,.35,1),color .28s}
 }

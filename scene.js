@@ -45,11 +45,30 @@ function wall(side,project){
  // Project the outlines as world geometry, including the negative space in R.
  let polys=side<0?[[[-.63,-1],[-.28,-1],[-.28,.67],[.64,.67],[.64,1],[-.63,1]]]:
  [[[-.68,-1],[.12,-1],[.47,-.94],[.68,-.7],[.71,-.43],[.64,-.14],[.41,.07],[.25,.12],[.77,1],[.34,1],[-.14,.2],[-.31,.2],[-.31,1],[-.68,1]],[[-.31,-.68],[.09,-.68],[.26,-.64],[.35,-.5],[.34,-.31],[.21,-.17],[.08,-.13],[-.31,-.13]]];
- const dx=project([side*6,0,1]).x-project([side*6,0,0]).x;
- const center=project([side*6,0,0]),origin=project([0,0,0]);
- const raise=Math.abs(center.x-origin.x)<origin.k*1.75&&Math.abs(center.y-origin.y)<origin.k*2?side*2.44:0;
- g.beginPath();for(let poly of polys){poly.forEach(([u,v],i)=>{let q=project([side*6,raise-v*0.89,u*0.89*Math.sign(dx)]);if(i)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y)});g.closePath()}
- g.fillStyle=ink('#2c354e90','#e8edf58c');g.fill('evenodd')
+ // The bounding box is centred in wall coordinates. Never offset it in
+ // response to the projected listener position, even when viewing end-on.
+ const X=side*6,center=project([X,0,0]),opposite=project([-X,0,0]);
+ const depth=project([X,0,1]),down=project([X,-1,0]);
+ const facing=(depth.x-center.x)*(down.y-center.y)-(depth.y-center.y)*(down.x-center.x);
+ const orientation=facing<0?-1:1,mid=side<0?.005:.045;
+ g.save();
+ // When the two centres coincide, let the nearer wall remain readable.
+ if(center.depth<opposite.depth){
+  const gap=Math.hypot(center.x-opposite.x,center.y-opposite.y)/opposite.k;
+  const u=clamp((gap-.55)/1.45,0,1);
+  g.globalAlpha=u*u*(3-2*u)
+ }
+ g.beginPath();
+ for(const poly of polys){
+  poly.forEach(([u,v],i)=>{
+   // In plan view the wall height projects horizontally. Keep each
+   // glyph upright there, still in its own plane at the identical centre.
+   const q=project(view==='top'?[X,side*(u-mid)*1.65,v*.89]:[X,-v*.89,(u-mid)*.89*orientation]);
+   if(i)g.lineTo(q.x,q.y);else g.moveTo(q.x,q.y)
+  });
+  g.closePath()
+ }
+ g.fillStyle=ink('#2c354e90','#e8edf58c');g.fill('evenodd');g.restore()
 }
 function boxes(P,layout){
  layout.map(name=>{
@@ -108,6 +127,13 @@ function renderRoom(){
  const shade=P([0,-3.56,0]);g.save();g.translate(shade.x,shade.y);g.scale(1,Math.max(.22,Math.abs(Math.sin(pitch))));
  const shadow=g.createRadialGradient(0,0,0,0,0,scale*2.2);shadow.addColorStop(0,'#36435963');shadow.addColorStop(1,'#36435900');g.fillStyle=shadow;g.fillRect(-scale*3,-scale*3,scale*6,scale*6);g.restore();
  if(view!=='top')for(const ids of [[0,2,6,4],[1,3,7,5],[2,3,7,6]])path(ids.map(i=>pts[i]),'#74879b0e');
+ // The listener contributes depth to the sources, but the room wireframe
+ // and stereo links are guides. Paint every guide after its opaque surface.
+ head(P);
+ // Difference keeps light guide lines legible over a bright listener in
+ // dark mode. Restrict it to the wireframe and restore normal blending.
+ g.save();
+ if(darkMode)g.globalCompositeOperation='difference';
  for(let r of [1.6,3.25,5])path(Array.from({length:120},(_,i)=>P([r*Math.cos(i*pi/60),-3.59,r*Math.sin(i*pi/60)])),null,ink('#58677b68','#c3d9f768'),.8);
  for(let i=-6;i<=6;i++){
  let col=i===0?ink('#485a6a97','#d6e3f494'):ink('#54657744','#c2d6ec47'),y=-3.6;
@@ -116,15 +142,16 @@ function renderRoom(){
  for(let i=0;i<8;i++)for(let j of [1,2,4])if(!(i&j)){
  let a=pts[i],b=pts[i+j];let near=a.depth+b.depth>0;segment(a,b,near?ink('#4e596ec2','#e0e8f1cf'):ink('#5360737d','#a8b8cdab'),near?1.15:1)
  }
+ g.restore();
  for(let q of pts){g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()}
- head(P);wall(-1,P);wall(1,P);
+ wall(-1,P);wall(1,P);
  for(let z of [-6,6]){let q=P([0,z===6?3.6:-3.6,z]);textAt(tr(z<0?'Frente':'Atrás').toUpperCase().split('').join(' '),q.x,q.y+(q.y>zero.y?17:-16),ink('#454b55','#cbcfd5'),11)}
  if(showBoxes)boxes(P,layout);
  let items=[],pairs=[];hitList=[];
  stems.forEach((s,index)=>{
  let arr=s.n===2&&s.width>0&&s.d>0?[-1,1]:[0],ps=arr.map(v=>scenePos(s,v)),qs=ps.map(P),active=selected.has(s);
  const tint=active?'#0086ff':ink('#3c444f','#e3e5eb');
- if(qs.length===2)pairs.push({qs,tint});
+ if(qs.length===2)pairs.push({qs,tint,active});
  qs.forEach((q,i)=>{
  const [x,,z]=ps[i],base=P([x,-3.6,z]);
  drawDrop(q,base,tint);
@@ -133,7 +160,10 @@ function renderRoom(){
  });
  // The stereo bridge and wall marks are editing overlays. Drops and
  // source geometry use the actual listener surface for depth testing.
- for(let {qs,tint} of pairs){segment(...qs,ink('#ffffff8c','#13151db3'),3.25);segment(...qs,tint,1.4)}
+ for(const {qs,tint,active} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
+  segment(...qs,ink('#ffffffe0','#11151aec'),3.6);
+  segment(...qs,tint,active?1.75:1.5)
+ }
  if(behind.width!==cv.width||behind.height!==cv.height){behind.width=cv.width;behind.height=cv.height}
  const compact=items.length>28&&(drag||points.size>1);
  if(!compact){const snap=behind.getContext('2d');snap.fillStyle=ink('#e5e6e8','#191a1c');snap.fillRect(0,0,cv.width,cv.height);snap.drawImage(cv,0,0)}
@@ -144,19 +174,20 @@ function renderRoom(){
   g.save();
   if(!maskObject(q,radius)){g.restore();continue}
   g.globalAlpha=audible(s)?1:.54;
-  paintOrb(q,radius,active);
+  paintOrb(q,radius);
   const r=radius+3;
   hitList.push({...q,s,side,r,radius});
   if(!labelled.has(s)){labels.push({q,index,r,active,s});labelled.add(s)}
   if(side&&s.width>22)textAt(side<0?'L':'R',q.x,q.y+.55,'#38424d',clamp(radius*.91,8,12));
   g.restore()
  }
+ selectionRings.update(hitList);
  const occupied=[];
  for(const {q,index,r,active,s} of labels.reverse().sort((a,b)=>Number(b.active)-Number(a.active))){
   const dirs=[[0,-1],[0,1],[1,0],[-1,0],[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85]];
   const valid=dirs.map(([u,v])=>[q.x+u*(r+23),q.y+v*(r+15)]).find(([x,y])=>x>16&&x<w-16&&y>12&&y<h-12&&listenerDepth(x,y)<q.depth&&
     !occupied.some(([a,b])=>Math.abs(a-x)<33&&Math.abs(b-y)<24)&&
-    !hitList.some(o=>Math.hypot(Math.max(0,Math.abs(o.x-x)-15),Math.max(0,Math.abs(o.y-y)-10))<o.r-3));
+    !hitList.some(o=>Math.hypot(Math.max(0,Math.abs(o.x-x)-15),Math.max(0,Math.abs(o.y-y)-10))<o.radius+(selected.has(o.s)?6:0)));
   if(!valid&&!active)continue;
   const [x,y]=valid||[q.x,q.y-r-15];
   occupied.push([x,y]);(compact?compactBadge:badge)(x,y,String(index+1).padStart(2,'0'),active)

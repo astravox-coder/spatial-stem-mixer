@@ -104,7 +104,7 @@ const Optics=(()=>{
   read.fillStyle=darkMode?'#191a1c':'#e5e6e8';read.fillRect(0,0,sw,sh);
   const resX=cv.width/room.width,resY=cv.height/room.height;
   ctx.fillStyle=read.fillStyle;ctx.fillRect(0,0,w,h);
-  ctx.drawImage(cv,x*resX,y*resY,b.width*resX,b.height*resY,0,0,w,h);
+  for(const layer of [cv,$('rings')])ctx.drawImage(layer,x*resX,y*resY,b.width*resX,b.height*resY,0,0,w,h);
   const crisp=ctx.getImageData(0,0,w,h).data;
   read.imageSmoothingQuality=quick?'low':'medium';
   read.drawImage(c,0,0,sw,sh);

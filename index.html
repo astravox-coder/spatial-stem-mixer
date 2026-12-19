@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e1e5e9">
-<title>Spatial Mixer · 1.1</title>
+<title>Dolby Renderer by astravox · 1.2</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
 <body>
 
 <header class="bar">
-<div class="workspaceTitle"><button id="menu" title="Mostrar u ocultar pistas" data-i="menu"></button><div class="brand">Spatial Mixer</div></div>
+<div class="workspaceTitle"><button id="menu" title="Mostrar u ocultar pistas" data-i="menu"></button><div class="brand" translate="no">Dolby Renderer <small>by astravox</small></div></div>
 <nav><button id="roomTab" class="active" data-i="spatial">Sala 3D</button><button id="pairTab" data-i="compare">Análisis</button></nav>
 <div class="actions"><button id="theme" data-i="theme" title="Modo oscuro" aria-pressed="false"></button>
 <button id="glassButton" data-i="glass" title="Liquid Glass" aria-expanded="false" aria-controls="glassPanel"></button>
@@ -28,6 +28,7 @@
 </header>
 <main id="room">
 <canvas id="space" aria-label="Sala tridimensional. Arrastra para girar, pellizca para acercar."></canvas>
+<canvas id="rings" aria-hidden="true"></canvas>
 <div id="layout"></div><div id="tools" class="glass">
 <button id="multi" data-i="multi" title="Selección múltiple" aria-pressed="false"></button>
 <i></i>

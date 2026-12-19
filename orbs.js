@@ -45,20 +45,77 @@ function maskObject(q,r){
    }
   }
  }
- if(covered&&seen)g.clip(mask);
+ if(covered&&seen){q.mask=mask;g.clip(mask)}
  return seen
 }
-function paintOrb(q,r,active){
+function paintOrb(q,r){
  const w=r*160/54;
- g.drawImage(whiteObjects[+darkMode],q.x-w/2,q.y-w/2,w,w);
- if(!active)return;
- const L=r+4.3;
- g.save();g.translate(q.x,q.y);g.strokeStyle='#0086ff';g.lineWidth=1.45;g.lineCap='round';
- for(let i=0;i<4;i++){
-  g.beginPath();g.moveTo(-L,-L+4.1);g.arcTo(-L,-L,-L+4.1,-L,4.1);g.stroke();g.rotate(pi/2)
- }
- g.restore()
+ g.drawImage(whiteObjects[+darkMode],q.x-w/2,q.y-w/2,w,w)
 }
+
+// Animate only the selection overlay, leaving room geometry, refraction,
+// waveforms and the audio graph untouched between selection frames.
+const selectionRings=(()=>{
+ const canvas=document.getElementById('rings'),c=canvas.getContext('2d');
+ const starts=new Map(),motion=matchMedia('(prefers-reduced-motion: reduce)');
+ let frame=0,rings=[],w=0,h=0,pulsing=false;
+ function smooth(a){return a*a*(3-2*a)}
+ function scale(ms){
+  if(ms<90)return .9+.17*smooth(ms/90);
+  if(ms<180)return 1.07-.081*smooth((ms-90)/90);
+  if(ms<280)return .989+.011*smooth((ms-180)/100);
+  return 1
+ }
+ function clockForRing(s,now){
+  const state=starts.get(s);
+  if(motion.matches){state.peaked=true;state.start=now-280;return 280}
+  // A busy scene may skip over 90 ms. Always paint the peak once and
+  // share its timestamp between the L and R ends of the same track.
+  if(!state.peaked&&now-state.start>=90){
+   state.start=now-90;state.peaked=true
+  }
+  return Math.max(0,now-state.start)
+ }
+ function tick(now){
+  frame=0;let moving=false;
+  c.clearRect(0,0,w,h);
+  for(const {q,clip} of rings){
+   const ms=clockForRing(q.s,now);
+   if(ms<280)moving=true;
+   c.save();
+   if(q.mask)c.clip(q.mask);
+   if(clip)for(const hole of clip)c.clip(hole,'evenodd');
+   c.globalAlpha=Math.min(.4+ms/100,1)*(audible(q.s)?1:.57);
+   c.beginPath();c.arc(q.x,q.y,(q.radius+4.3)*scale(ms),0,Math.PI*2);
+   c.strokeStyle='#0086ff';c.lineWidth=1.55;c.stroke();c.restore()
+  }
+  if(moving)frame=requestAnimationFrame(tick);
+  else if(pulsing&&typeof Optics!=='undefined')Optics.schedule(true);
+  pulsing=moving
+ }
+ function update(objects){
+  if(frame)cancelAnimationFrame(frame);
+  const now=performance.now();
+  for(const s of starts.keys())if(!selected.has(s))starts.delete(s);
+  for(const s of selected)if(!starts.has(s))starts.set(s,{start:now,peaked:false});
+  [,w,h]=sizeCanvas(canvas);rings=[];
+  for(let i=0;i<objects.length;i++){
+   const q=objects[i];if(!selected.has(q.s))continue;
+   let clip=null;
+   for(let j=i+1;j<objects.length;j++){
+    const next=objects[j];
+    if(Math.hypot(next.x-q.x,next.y-q.y)>q.radius+next.radius+7)continue;
+    const hole=new Path2D();hole.rect(0,0,w,h);
+    hole.moveTo(next.x+next.radius,next.y);
+    hole.arc(next.x,next.y,next.radius,0,2*Math.PI);
+    (clip??=[]).push(hole)
+   }
+   rings.push({q,clip})
+  }
+  tick(now)
+ }
+ return {update,repeat:s=>starts.set(s,{start:performance.now(),peaked:false})}
+})();
 // Perspective-correct depth for a point on a projected vertical line.
 function drawDrop(q,base,tint){
  const dx=base.x-q.x,dy=base.y-q.y,length=Math.hypot(dx,dy),steps=Math.ceil(length*1.55);

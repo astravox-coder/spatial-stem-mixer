@@ -19,7 +19,7 @@ function dbmd(channels){
  const {fps,downmix,warp,bedMode}=admOptions;
  const base=pack(96),meta=pack(248),extra=pack(142+2*channels.length);
  base.b[1]=0x47;base.b[5]=0x60;base.w(8,0x2424);
- meta.t(32,'Spatial Mixer');meta.b[96]=1;meta.b[111]=0x20|fps;
+ meta.t(32,'Dolby Renderer by astravox');meta.b[96]=1;meta.b[111]=0x20|fps;
  meta.b[139]=downmix<<4;meta.b[152]=warp;
  extra.u(0,0xf8726fbd);extra.w(4,channels.length);
  for(let j=0;j<9;j++)extra.b[7+j*15]=1; // automatic trims

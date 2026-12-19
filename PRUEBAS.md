@@ -1,4 +1,14 @@
-# Verificación de Spatial Mixer
+# Verificación de Dolby Renderer by astravox
+
+## Versión 1.2
+
+- Interfaz probada en Chromium y WebKit con Playwright en Linux. Se comprobaron la selección individual y múltiple, deshacer y rehacer, reproducción, cambios consecutivos de tema, movimiento reducido y los tres idiomas. El cambio de tema es una recreación basada en la grabación de 60 fps. El navegador y la pantalla determinan la cadencia visible.
+- Se comprobaron 2.896 proyecciones de las letras por navegador. Los límites de cada dibujo se mantienen centrados en su pared. Al coincidir las dos proyecciones se atenúa la marca lejana. Las 26 líneas de la retícula, las 12 aristas y los enlaces estéreo se pintan después del oyente. Los aros se trazan en un lienzo independiente y respetan la máscara de la cabeza.
+- Reproducción binaural en Chromium con 72 WAV estéreo de 12 s a 48 kHz y 24 bits. Durante la reproducción se cambió el tema y la selección de pistas. Las 23 observaciones del reloj avanzaron y la lectura de nivel izquierdo se mantuvo en unos −42 dBFS. El muestreo no excluye microcortes.
+- MediaInfo y Cavern leyeron el máster de demostración de 17 canales y una prueba de 128 canales de 0,5 s con 13 pares en la cama. Se compararon las posiciones de Cavern con el XML y se comprobaron las sumas de control de dbmd. El PCM, axml y chna de la demo coinciden byte a byte con 1.1. Cambiaron los datos de identificación del programa en bext y dbmd.
+- Sin comprobación en hardware Apple físico ni en el renderer comercial de Dolby. Las pruebas de interoperabilidad no implican certificación.
+
+## Pruebas de las versiones anteriores
 
 Las pruebas se hicieron con Chromium 156 para Linux, Playwright, MediaInfo 25.04, Cavern.Format compilado para .NET 8, EBU ADM Renderer 2.1.0 y FFmpeg. Se usaron fuentes de prueba y la demo de la app. No se hizo una prueba en el renderer oficial Dolby, hardware multicanal o un iPad físico.
 

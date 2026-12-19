@@ -124,34 +124,38 @@
  new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  $('glassAmount').addEventListener('input',repaint);
  reduceGlass.addEventListener('change',repaint);
- const heldButtons=new Map(),motions=new WeakMap();
+ const heldButtons=new Map(),motions=new WeakMap(),returns=new WeakMap();
  function press(el){
   if(el.disabled||reduceMotion.matches)return;
-  if(el===playButton){
-   el.classList.remove('tapped');void el.offsetWidth;el.classList.add('tapped');return
-  }
+  returns.get(el)?.cancel();
   motions.get(el)?.cancel();
   el.classList.add('pressing');
-  const anim=el.animate([{scale:'1'},{scale:'1.066',offset:.52},{scale:'1.034'}],{duration:208,easing:'ease-out',fill:'forwards'});
-  motions.set(el,anim)
+  // Release may arrive in a single frame. The scale pulse must finish
+  // independently of the drag spring and of any inner glyph animation.
+  motions.set(el,el.animate([
+   {scale:'1',easing:'ease-out'},
+   {scale:'1.07',offset:90/280,easing:'ease-in-out'},
+   {scale:'.989',offset:180/280,easing:'ease-in-out'},
+   {scale:'1'}
+  ],{duration:280}));
+  if(el===playButton){
+   el.classList.remove('tapped');void el.offsetWidth;el.classList.add('tapped')
+  }
  }
- function endButton(data){
-  const {el,x,y}=data;
+ function endButton({el,x,y}){
   el.classList.remove('pressing');el.style.removeProperty('translate');
-  if(!el.isConnected||el===playButton||reduceMotion.matches)return;
-  motions.get(el)?.cancel();
-  const k=el.animate([
-   {translate:x+'px '+y+'px',scale:'1.042'},
-   {translate:(-x*.15)+'px '+(-y*.15)+'px',scale:'.97',offset:.35},
-   {translate:x*.027+'px '+y*.027+'px',scale:'1.012',offset:.65},
-   {translate:'0px 0px',scale:'1'}
-  ],{duration:342,easing:'cubic-bezier(.24,.6,.36,1)'});
-  motions.set(el,k)
+  if(!el.isConnected||reduceMotion.matches||(!x&&!y))return;
+  returns.set(el,el.animate([
+   {translate:x+'px '+y+'px'},
+   {translate:(-x*.15)+'px '+(-y*.15)+'px',offset:.35},
+   {translate:x*.027+'px '+y*.027+'px',offset:.65},
+   {translate:'0px 0px'}
+  ],{duration:300,easing:'cubic-bezier(.24,.6,.36,1)'}))
  }
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
   if(e.target.id==='seek'&&!e.target.disabled)$('timeline').classList.add('dragSeek');
-  const el=e.target.closest('button');
+  const el=e.target.closest('button,input[type=file]');
   if(!el||el.disabled||reduceMotion.matches)return;
   heldButtons.set(e.pointerId,{el,x:0,y:0,X:e.clientX,Y:e.clientY});press(el)
  },true);
@@ -170,7 +174,7 @@
  for(const key of ['pointerup','pointercancel'])window.addEventListener(key,releaseAll,true);
  window.addEventListener('blur',releaseAll);
  // Crossfade at the minimum rather than exchanging full-sized elements.
- // Timings follow the supplied 60 Hz clip. The overshoot peaks at 1.067.
+ // Timings follow the supplied 60 Hz clip. The overshoot peaks at 1.07.
  const play=playButton.querySelector('.playGlyph'),pause=playButton.querySelector('.pauseGlyph');
  window.animateTransport=rolling=>{
   if(reduceMotion.matches)return;
@@ -178,11 +182,11 @@
   for(const el of [a,b])el.getAnimations().forEach(x=>x.cancel());
   const keyframes=steps=>steps.map(([t,k,opacity])=>({offset:t/530,transform:'scale('+k+')',opacity}));
   a.animate(keyframes([[0,1,1],[17,.82,1],[34,.635,.81],[50,.48,.65],[68,.34,.49],[101,.265,.2],[152,.22,0],[530,.22,0]]),{duration:530});
-  b.animate(keyframes([[0,.28,0],[34,.29,.05],[67,.324,.38],[83,.374,.52],[135,.659,.68],[183,.886,.82],[232,1.018,.94],[300,1.067,1],[350,1.052,1],[435,1.013,1],[530,1,1]]),{duration:530})
+  b.animate(keyframes([[0,.28,0],[34,.29,.05],[67,.324,.38],[83,.374,.52],[135,.659,.68],[183,.886,.82],[232,1.018,.94],[300,1.07,1],[350,1.052,1],[435,1.013,1],[530,1,1]]),{duration:530})
  };
  document.addEventListener('click',e=>{
-  const el=e.target.closest('button');
-  if(el&&e.detail===0&&!el.disabled&&!reduceMotion.matches){press(el);if(el!==playButton)setTimeout(()=>endButton({el,x:0,y:0}),80)}
+  const el=e.target.closest('button,input[type=file]');
+  if(el&&e.detail===0&&!el.disabled&&!reduceMotion.matches){press(el);setTimeout(()=>endButton({el,x:0,y:0}),80)}
  },true)
 })();
 useDeviceHeadphones().catch(()=>{});

@@ -8,17 +8,60 @@ function applyTheme(){
  $('theme').title=tr(themeKey);$('theme').setAttribute('aria-label',tr(themeKey));
  drawWaves();draw();meters();if(!$('pair').hidden)drawPair()
 }
+// Two asymmetrical animations measured from the 60 fps reference. The
+// centre disk expands until it meets the rim, then retracts as the glyph
+// completes the half turn. Times in ms, angle, core, solid rim, ring in/out.
+const themeGlyph=(()=>{
+ const mark=$('theme').querySelector('path');
+ const light=[0,13,33,27.5,33],dark=[-180,13,33,27.5,33];
+ const toDark=[
+  [0,...light],[50,-45,18,32,29,32],[83,-71,21,29,27,31],
+  [133,-101,24,26,25,31],[183,-121,24,28,27,32],
+  [233,-136,23,31,30,33],[283,-148,22,33,32.8,34.5],
+  [350,-159,21,35,34,35],[417,-167,19,35,33,35],
+  [517,-173.5,17,34.5,31,34.5],[633,-177.5,14.5,33.6,28,33.6],
+  [750,-179,13.3,33,27.5,33],[883,...dark]
+ ];
+ const toLight=[
+  [0,...dark],[67,-138,17,33,30,33],[133,-102,20,33,31,33],
+  [200,-70,22,32,32,33],[267,-52,25,31,30,35],
+  [333,-34,28,29,28.5,35],[400,-22,25,30,29.5,34],
+  [500,-11,20,31,30,32],[600,-5,16,32,28.5,32],
+  [700,-2,14,33,27.5,33],[800,-.7,13.3,33,27.5,33],[900,...light]
+ ];
+ let frame=0,pose;
+ function paint(next){
+  pose=next;
+  const [angle,r,L,I,R]=next;
+  const half=(radius,right)=>'M0 '+(-radius)+'A'+radius+' '+radius+' 0 0 '+(+right)+' 0 '+radius+'Z';
+  mark.setAttribute('transform','translate(12 12) rotate('+angle+') scale(.33333333)');
+  mark.setAttribute('d',half(L,false)+half(r,false)+half(r,true)+half(R,true)+half(I,true))
+ }
+ function change(animate){
+  const target=darkMode?dark:light;
+  if(frame)cancelAnimationFrame(frame);
+  if(!animate){paint(target);frame=0;return}
+  const path=darkMode?toDark:toLight,start=performance.now(),initial=pose;
+  function step(now){
+   const t=Math.max(0,now-start);
+   if(t>=path.at(-1)[0]||reduceMotion.matches){paint(target);frame=0;return}
+   let i=1;while(path[i][0]<t)i++;
+   const a=path[i-1],b=path[i],k=(t-a[0])/(b[0]-a[0]);
+   // A rapid reversal starts on the last visible shape.
+   const carry=Math.max(0,1-t/310)**2;
+   paint(initial.map((value,j)=>a[j+1]+(b[j+1]-a[j+1])*k+(value-path[0][j+1])*carry));
+   frame=requestAnimationFrame(step)
+  }
+  frame=requestAnimationFrame(step)
+ }
+ change(false);
+ return change
+})();
 $('theme').onclick=()=>{
  darkMode=!darkMode;
  try{localStorage.spatialTheme=darkMode?'dark':'light'}catch{}
  applyTheme();
- if(!reduceMotion.matches){
-  const el=$('theme').querySelector('svg'),dir=darkMode?1:-1;
-  el.getAnimations().forEach(anim=>anim.cancel());
-  el.animate([[-78,.95,0],[-43,1.08,.14],[-16,1.045,.31],[2,1,.65],[0,1,1]].map(([a,k,offset])=>({
-   transform:'rotate('+dir*a+'deg) scale('+k+')',offset
-  })),{duration:510,easing:'linear'})
- }
+ themeGlyph(!reduceMotion.matches)
 };
 applyTheme();
 for(const id of ['plusZoom','minusZoom'])$(id).onclick=()=>{zoom=clamp(zoom*(id==='plusZoom'?1.12:1/1.12),.52,3.8);draw()};

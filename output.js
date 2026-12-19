@@ -21,7 +21,7 @@ function admMetadata(channels,rate){
  groups[4]+='<audioTrackFormat audioTrackFormatID="AT_'+code+'_01" audioTrackFormatName="'+name+'"'+pcm+'><audioStreamFormatIDRef>AS_'+code+'</audioStreamFormatIDRef></audioTrackFormat>';
  groups[5]+='<audioTrackUID UID="'+uid+'" sampleRate="'+rate+'" bitDepth="24"><audioTrackFormatIDRef>AT_'+code+'_01</audioTrackFormatIDRef><audioPackFormatIDRef>AP_'+code+'</audioPackFormatIDRef></audioTrackUID>'
  });
- const xml='<?xml version="1.0" encoding="UTF-8"?><ebuCoreMain xmlns="urn:ebu:metadata-schema:ebuCore_2017"><coreMetadata><format><audioFormatExtended version="ITU-R_BS.2076-2"><audioProgramme audioProgrammeID="APR_1001" audioProgrammeName="Spatial Stem Mixer"><audioContentIDRef>ACO_1001</audioContentIDRef></audioProgramme><audioContent audioContentID="ACO_1001" audioContentName="Music">'+refs+'</audioContent>'+groups.join('')+'</audioFormatExtended></format></coreMetadata></ebuCoreMain>';
+ const xml='<?xml version="1.0" encoding="UTF-8"?><ebuCoreMain xmlns="urn:ebu:metadata-schema:ebuCore_2017"><coreMetadata><format><audioFormatExtended version="ITU-R_BS.2076-2"><audioProgramme audioProgrammeID="APR_1001" audioProgrammeName="Dolby Renderer by astravox"><audioContentIDRef>ACO_1001</audioContentIDRef></audioProgramme><audioContent audioContentID="ACO_1001" audioContentName="Music">'+refs+'</audioContent>'+groups.join('')+'</audioFormatExtended></format></coreMetadata></ebuCoreMain>';
  return [chunk('axml',textBytes(xml)),chunk('chna',ids.b)]
 }
 function header(n,rate,frames,objects=null,master=false){
@@ -33,7 +33,7 @@ function header(n,rate,frames,objects=null,master=false){
  hdr.t(0,large?(objects?'BW64':'RF64'):'RIFF');hdr.t(8,'WAVE');data.t(0,'data');data.u(4,large?0xffffffff:bytes);
  const parts=[hdr.b,chunk('fmt ',fmt.b)];
  if(objects){
- const bext=pack(602);bext.t(0,'Spatial Mixer | ADM');bext.t(256,'Spatial Stem Mixer');bext.t(320,new Date().toISOString().slice(0,10));bext.t(330,'00:00:00');
+ const bext=pack(602);bext.t(0,'Dolby Renderer by astravox | ADM');bext.t(256,'astravox');bext.t(320,new Date().toISOString().slice(0,10));bext.t(330,'00:00:00');
  parts.push(chunk('bext',bext.b),...(master?masterMetadata(objects,rate,frames):admMetadata(objects,rate)))
  }
  parts.push(data.b);
@@ -126,8 +126,8 @@ async function bounce(profile,list,progress,sink=null){
  return {blob:new Blob(parts,{type:'audio/wav'}),peak}
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000)}
-function snapshot(){return {version:'1.1.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
-function saveSettings(){download(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}),'Spatial-Session.json')}
+function snapshot(){return {version:'1.2.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
+function saveSettings(){download(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}),'Dolby-Renderer-Session.json')}
 async function readSettings(file){
  try{
  const data=JSON.parse(await file.text()),pending=[...stems],edits=[];
@@ -169,7 +169,7 @@ function showExport(){
  $('build').onclick=async()=>{
  halt(false);stopPreview();let val=type.value,sink;
  if($('streamSave').checked){
- try{const file=await window.showSaveFilePicker({suggestedName:'Spatial-'+val+'.wav'});sink=await file.createWritable()}
+ try{const file=await window.showSaveFilePicker({suggestedName:'Dolby-Renderer-'+val+'.wav'});sink=await file.createWritable()}
  catch(e){if(e.name!=='AbortError')$('details').textContent=e.message;return}
  }
  $('content').innerHTML='<p>Renderizando en este dispositivo…</p><progress max="1" value="0" id="bar"></progress><button id="cancel">Cancelar</button>';
@@ -179,7 +179,7 @@ function showExport(){
  if(!result||!bar.isConnected){await sink?.abort();return}await sink?.close();
  let {peak,blob}=result;
  $('content').innerHTML='<b>'+tr('Render terminado')+' · '+(blob.size/1e6).toFixed(2)+' MB</b><p>'+tr('Pico de muestra')+' '+(peak===0?'−∞':db(peak).toFixed(2))+' dBFS. '+(peak>=1?tr('Hay recorte. Reduce el máster antes de volver a exportar.'):'')+'</p><button class="primary" id="dl">Descargar WAV</button><button id="back">Volver a formatos</button>';
- $('dl').hidden=!!sink;$('dl').onclick=()=>download(blob,'Spatial-'+val+'.wav');$('back').onclick=showExport
+ $('dl').hidden=!!sink;$('dl').onclick=()=>download(blob,'Dolby-Renderer-'+val+'.wav');$('back').onclick=showExport
  }catch(e){try{await sink?.abort()}catch{}if(bar.isConnected)$('content').textContent=tr('No se pudo exportar.')+' '+tr(e.message)}
  }
 }
