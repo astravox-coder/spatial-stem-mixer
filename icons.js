@@ -4,7 +4,7 @@
 const solidIcons={
  play:'M4.15 3.23C4.15 1.37 5.39.75 6.96 1.68L21.5 10.18C23.04 11.08 23.04 12.92 21.5 13.82L6.96 22.32C5.39 23.25 4.15 22.63 4.15 20.77Z',
  pause:'M4.02 3.06Q4.02 1.4 5.68 1.4H8.72Q10.38 1.4 10.38 3.06V20.94Q10.38 22.6 8.72 22.6H5.68Q4.02 22.6 4.02 20.94ZM13.62 3.06Q13.62 1.4 15.28 1.4H18.32Q19.98 1.4 19.98 3.06V20.94Q19.98 22.6 18.32 22.6H15.28Q13.62 22.6 13.62 20.94Z',
- stop:'M5.5 2.8H18.5Q21.2 2.8 21.2 5.5V18.5Q21.2 21.2 18.5 21.2H5.5Q2.8 21.2 2.8 18.5V5.5Q2.8 2.8 5.5 2.8Z',
+ stop:'M5 2.25h14q2.75 0 2.75 2.75v14q0 2.75-2.75 2.75H5q-2.75 0-2.75-2.75V5Q2.25 2.25 5 2.25Z',
  phones:'M1.42 12.2C1.42 5.14 5.53 1.04 12 1.04S22.58 5.14 22.58 12.2C22.58 15.88 21.37 19.57 19.79 21.6Q18.83 22.8 17.61 22.18L16.42 22.83C14.79 23.26 13.82 22.66 13.98 21.04L15.47 14.82C15.91 13.13 17.38 12.69 19.94 13.69C20.38 7.15 17.53 3.58 12 3.58S3.62 7.15 4.06 13.69C6.62 12.69 8.09 13.13 8.53 14.82L10.02 21.04C10.18 22.66 9.21 23.26 7.58 22.83L6.39 22.18Q5.17 22.8 4.21 21.6C2.63 19.57 1.42 15.88 1.42 12.2Z',
  theme:'M23 12A11 11 0 1 1 1 12 11 11 0 1 1 23 12ZM12 2.84A9.16 9.16 0 0 1 12 21.16ZM16.27 12A4.27 4.27 0 1 1 7.73 12 4.27 4.27 0 0 1 16.27 12Z',
  dots:'M5.86 12a1.91 1.91 0 1 1-3.82 0 1.91 1.91 0 1 1 3.82 0m8.05 0a1.91 1.91 0 1 1-3.82 0 1.91 1.91 0 1 1 3.82 0m8.05 0a1.91 1.91 0 1 1-3.82 0 1.91 1.91 0 1 1 3.82 0',
@@ -48,6 +48,10 @@ const detailIcons={
 const weights={menu:1.98,box:1.77,top:2.32,sliders:1.7,loop:2.43,compare:2.25,down:2.4,up:2.4,plus:2.18,minus:2.18,x:2.25,multi:2.42,importFile:2.1,out:2.1,trash:1.78};
 function icon(name,size=19){
  const solid=solidIcons[name],d=solid||lineIcons[name];
+ if(name==='loop'){
+  const half=d.slice(0,d.indexOf('M21.58')),other=d.slice(half.length);
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="2.43" stroke-linejoin="round" stroke-linecap="round"><path d="'+half+'"/><path d="'+other+'"/></svg>'
+ }
  const path=d?`<path d="${d}" ${name==='redo'?'transform="translate(24 0) scale(-1 1)"':''}/>`:'';
  return `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${solid?'currentColor':'none'}" fill-rule="evenodd" stroke="${solid?'none':'currentColor'}" stroke-width="${weights[name]||2}" stroke-linecap="${name==='multi'?'butt':'round'}" stroke-linejoin="round">${path}${detailIcons[name]||''}</svg>`
 }
@@ -55,11 +59,11 @@ function icon(name,size=19){
 // Ask the locally installed system font for "headphones" at Bold weight.
 // No SF font or exported Apple artwork is bundled. Check the glyph before
 // replacing the portable drawing since the private-use range varies by OS.
-async function useDeviceHeadphones(){
- const host=document.querySelector('#refs svg');
+async function deviceMark(selector,symbol,code,ratio,testInk){
+ const host=document.querySelector(selector);
  if(!host)return;
  await document.fonts.ready;
- const glyph=String.fromCodePoint(0x100448);
+ const glyph=String.fromCodePoint(code);
  const test=document.createElement('canvas');test.width=test.height=160;
  const c=test.getContext('2d',{willReadFrequently:true});
  for(const family of ['-apple-system','BlinkMacSystemFont','"SF Pro Text"','"SF Pro"','system-ui']){
@@ -70,13 +74,27 @@ async function useDeviceHeadphones(){
   c.fillText(glyph,8+left,8+top);
   const alpha=c.getImageData(8,8,Math.round(w),Math.round(h)).data;
   function covered(x,y){return alpha[4*(Math.round(y*h)*Math.round(w)+Math.round(x*w))+3]>105}
-  if(!covered(.5,.06)||!covered(.06,.53)||!covered(.94,.53)||!covered(.22,.81)||!covered(.78,.81)||covered(.5,.48)||covered(.5,.88)||covered(.08,.08))continue;
-  const edge=Math.max(w,h)*1.085;
+  if(!testInk(covered,w,h,alpha))continue;
+  const edge=Math.max(w,h)*ratio;
   const text=document.createElementNS(host.namespaceURI,'text');
   text.setAttribute('x',left+(edge-w)/2);text.setAttribute('y',top+(edge-h)/2);
   text.style.font='700 86px '+family;text.textContent=glyph;
   host.setAttribute('viewBox','0 0 '+edge+' '+edge);host.replaceChildren(text);
-  host.dataset.source='headphones.bold';return
+  host.dataset.source=symbol;return
  }
  host.dataset.source='portable'
+}
+
+function useDeviceHeadphones(){
+ return deviceMark('#refs svg','headphones.bold',0x100448,1.085,c=>
+  c(.5,.06)&&c(.06,.53)&&c(.94,.53)&&c(.22,.81)&&c(.78,.81)&&!c(.5,.48)&&!c(.5,.88)&&!c(.08,.08))
+}
+function useDeviceStop(selector){
+ // SF Pro's filled transport square. Verify both the interior and the
+ // corner radius, including on systems that remap private-use glyphs.
+ return deviceMark(selector,'stop.fill',0x1006f7,1.218,(c,w,h)=>{
+  if(Math.abs(w-h)>1.2||!c(.5,.5))return false;
+  for(const i of [.03,.25,.5,.75,.96])for(const j of [.25,.5,.75])if(!c(i,j)||!c(j,i))return false;
+  return !c(.008,.008)&&!c(.98,.008)&&!c(.008,.98)&&c(.07,.07)&&c(.92,.92)
+ })
 }

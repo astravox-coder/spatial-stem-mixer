@@ -1,5 +1,16 @@
 # Verificación de Dolby Renderer by astravox
 
+## Versión 1.3
+
+Las pruebas se hicieron en Linux con Chromium y WebKit automatizados por Playwright. Las referencias de movimiento proceden de las grabaciones aportadas. La experiencia en un dispositivo Apple físico y el uso del símbolo local de SF Pro quedan sin verificar.
+
+- **Vidrio y color.** Se comparó el interior del inspector sobre la sala durante un arrastre y en reposo, con tinte de 0, 50 y 100 % en ambos temas. Coincidieron los píxeles de los seis pares de recortes en Chromium. En el punto medio del lateral, el canal alfa de la capa de refracción llegó a cero a partir de 6 píxeles CSS. Se comprobaron fotogramas intermedios de la transición de tema en ambos sentidos.
+- **Gestos.** Se ensayó pulsación corta y sostenida, arrastre diagonal, recuperación elástica, sincronización con el radar y la sala, así como las dos animaciones de bucle. Stop y reproducción usan un mismo círculo de 44 píxeles en el escritorio y 36 en móvil. Al arrastrar un quinto del ancho de la barra hacia la izquierda desde el 78 % del control, la demo pasó de 6 a 2,8 segundos. Se comprobó la cancelación con entrada táctil emulada.
+- **Ventanas.** Se verificaron las cuatro esquinas de los cuatro paneles móviles y la separación al desplazar el inspector contra la lista de pistas en un solo movimiento. Se midió un margen de 12 píxeles. Se comprobaron 16 tamaños de pantalla entre 320 × 568 y 1440 × 900, también con orientación horizontal.
+- **Reproducción.** Prueba de 72 WAV estéreo de 12 s, a 48 kHz y 24 bits, con una senoide de 997 Hz en distintas posiciones. En Chromium, la preparación del audio duró 3,22 s. Durante cambios de tema, posición y selección, avanzó el reloj y hubo señal en ambos canales en las 42 lecturas. El tramo de 12 s tardó 13,55 s de reloj en este entorno. El muestreo no descarta microcortes y no demuestra tiempo real sostenido.
+- **Precisión.** El filtro acelerado de 126 canales mono y estéreo se contrastó con una convolución directa en doble precisión en ambos navegadores. El error absoluto máximo fue inferior a 3,4 × 10⁻⁸. También se verificaron sesiones pequeñas y las salas virtuales 7.1.4 y 9.1.6. Los dos navegadores exportaron exactamente los mismos bytes de la demo binaural completa de 16 s a 48 kHz y 24 bits. El pico de muestra fue −24,98 dBFS. El resultado corresponde al motor SIMD. En WebKit de Linux se observaron diferencias en la ruta alternativa con el convolucionador nativo.
+- **ADM BWF.** MediaInfo 25.04 identificó el perfil Dolby Atmos Master v1 y sus metadatos. Cavern leyó los másteres de la demo de 17 canales y de la prueba de 128 canales de 0,5 s, con 13 pares asignados a la cama. Se compararon las coordenadas con el XML, las referencias CHNA y las sumas de comprobación de dbmd. Estos resultados no acreditan certificación ni validación en Dolby Atmos Renderer comercial.
+
 ## Versión 1.2
 
 - Interfaz probada en Chromium y WebKit con Playwright en Linux. Se comprobaron la selección individual y múltiple, deshacer y rehacer, reproducción, cambios consecutivos de tema, movimiento reducido y los tres idiomas. El cambio de tema es una recreación basada en la grabación de 60 fps. El navegador y la pantalla determinan la cadencia visible.

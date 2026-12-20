@@ -1,10 +1,16 @@
-# Dolby Renderer by astravox · 1.2
+# Dolby Renderer by astravox · 1.3
 
 Proyecto web independiente de astravox, sin afiliación ni certificación de Dolby Laboratories.
 
 Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura 16 s. El primer lote WAV válido sustituye la demo. Las pistas nuevas se suman a la sesión. El audio se procesa en el dispositivo. No se incluyen los programas ni los algoritmos comerciales de Dolby o Apple.
 
-El cambio de tema combina un giro de 180° y una variación de los radios del símbolo. El recorrido dura unos 0,9 s. Los botones y los aros de selección crecen hasta el 107 % y vuelven a su tamaño normal. El ajuste «Reducir movimiento» del sistema permite omitir las animaciones.
+## Gestos y apariencia en la versión 1.3
+
+- Pulsa el icono de cuadrados superpuestos para ajustar el vidrio. A la izquierda se ve más la sala. A la derecha el cristal tiene más tinte y desenfoque. La refracción se concentra en los últimos 6 píxeles del contorno. El botón con el círculo dividido cambia el tema de toda la interfaz en unos 485 ms. El símbolo completa el giro en unos 900 ms.
+- Toca un botón para ver el rebote del 7 %. Mantén pulsado y arrastra en cualquier dirección para estirarlo. El deslizador responde a la velocidad del gesto. Al mover un objeto en la sala o en el radar, los deslizadores que cambian de valor muestran el mismo efecto. La interfaz respeta las preferencias del sistema de reducir movimiento y transparencia en navegadores compatibles.
+- Para buscar un pasaje, arrastra a partir de cualquier lugar de la barra. El avance se calcula desde la posición de reproducción actual. Un toque sin desplazamiento conserva la posición. Con la barra enfocada, las flechas avanzan o retroceden un segundo y Mayús reduce el paso a una décima. Inicio y Fin llevan a los extremos.
+- Al pausar o detener, los segmentos verdes se apagan en aproximadamente un segundo. Esta animación solo afecta a la indicación de nivel. Repetir tiene una animación distinta al activarse y al desactivarse.
+- El botón de barra lateral despliega la lista, Añadir pistas y el idioma como tres superficies separadas. El indicador vertical aparece si existe contenido que se pueda desplazar y se desvanece después de un segundo de inactividad. Las ventanas reservan 12 píxeles de espacio entre paneles. Si no caben, la aplicación deja visible el panel en uso.
 
 ## Abrir y guardar
 
@@ -20,7 +26,9 @@ Descomprime el ZIP y ejecuta `python3 -m http.server 3000` en la carpeta que con
 
 ## Motor y sonoridad
 
-Los WAV PCM estándar de 16, 24 y 32 bits y float de 32 bits se leen por páginas en workers. A la frecuencia nativa de la sesión no hay remuestreo. Se usa un filtro polifásico con ventana Blackman para otras tasas. Se programan páginas de 1 s con anticipación y un reloj común. Los convolucionadores KEMAR de direcciones idénticas se comparten sin reducir los coeficientes. Las fuentes no se envían a servidores. Algunos WAV poco comunes pequeños usan el decodificador nativo. Los archivos con cabeceras muy grandes, RF64 de entrada y los códecs comprimidos no están garantizados.
+Los WAV PCM estándar de 16, 24 y 32 bits y float de 32 bits se leen por páginas en workers. A la frecuencia nativa de la sesión no hay remuestreo. Se usa un filtro polifásico con ventana Blackman para otras tasas. Un reloj común sincroniza las páginas de audio. Con 24 archivos o más y hasta 48 kHz, el reproductor precarga hasta cuatro segundos en páginas de dos segundos. Para sesiones más pequeñas usa páginas de un segundo.
+
+A 48 kHz, en navegadores compatibles, un motor WebAssembly SIMD calcula la convolución binaural de hasta 144 fuentes. La escucha utiliza AudioWorklet y comparte el cálculo con la exportación binaural. La sala virtual aplica estos filtros a cada altavoz. El ZIP contiene el binario y su fuente en C. El motor comprueba que todas las muestras no nulas de la respuesta quepan en las dos particiones. Cuando el navegador carece de soporte se utilizan los convolucionadores de Web Audio, que pueden dar resultados diferentes. Las fuentes no se envían a servidores. Algunos WAV poco comunes pequeños usan el decodificador nativo. Los archivos con cabeceras muy grandes, RF64 de entrada y los códecs comprimidos no están garantizados.
 
 Son preferibles WAV a 48 kHz y conservar la pestaña visible. El rendimiento depende de la CPU, el almacenamiento, la memoria y el navegador. Una lectura tardía detiene el transporte con aviso para evitar canales desincronizados. El cambio de modo, el fin de bucle y la búsqueda reconstruyen el grafo y pueden tener una pausa. La importación de un lote nuevo reinicia el transporte.
 
@@ -51,4 +59,4 @@ La comprobación con MediaInfo y Cavern está en PRUEBAS.md. No se ha probado co
 - HRTF Measurements of a KEMAR Dummy-Head Microphone, Bill Gardner y Keith Martin, © 1994 MIT Media Laboratory. Filtros aportados por el proyecto original derivados de MIT_KEMAR_normal_pinna.sofa. [Fuente](https://sound.media.mit.edu/resources/KEMAR.html).
 - [WebRTC VAD, port de Echogarden](https://github.com/echogarden-project/fvad-wasm) 0.2.0. Archivos fvad.js y fvad.wasm, licencia en LICENSE-fvad.txt.
 
-La versión 1.2 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los símbolos son dibujos propios. El control de audífonos solicita el glifo local de SF Pro Bold si está disponible. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los vídeos aportados, incluido «animación modos.mov».
+La versión 1.3 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los botones de detener y de audífonos buscan los símbolos locales de SF Pro en negrita. Si el sistema no ofrece un glifo compatible se utiliza un dibujo vectorial propio. El paquete no distribuye las fuentes de Apple. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los vídeos aportados, incluidos los ejemplos de gestos, reproducción, transición de tema y refracción.

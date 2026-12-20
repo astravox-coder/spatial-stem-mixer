@@ -58,12 +58,13 @@ async function audioPage(audio,from,count){
 function pagedSources(ac){
  const routes=[],live=new Set(),frames=ac.sampleRate;
  let stopped=false,timer,next=0,origin=0,at=0,prepared;
+ let block=frames,lookAhead=2.6;
  function input(audio){
   const bus=ac.createGain();bus.channelCount=audio.numberOfChannels;bus.channelCountMode='explicit';bus.channelInterpretation='discrete';
   routes.push({audio,bus});return bus
  }
  async function prepare(from){
-  return Promise.all(routes.map(({audio})=>audioPage(audio,from,frames)))
+  return Promise.all(routes.map(({audio})=>audioPage(audio,from,block)))
  }
  function queue(buffers,when){
   if(stopped)return;
@@ -76,16 +77,26 @@ function pagedSources(ac){
  async function fill(){
   if(stopped||routes.every(v=>v.audio.length<=next))return;
   const when=origin+(next-at)/frames;
-  if(when>ac.currentTime+2.6){timer=setTimeout(fill,160);return}
+  if(when>ac.currentTime+lookAhead){timer=setTimeout(fill,160);return}
   try{
    const batch=await prepare(next);if(stopped)return;
    if(when<=ac.currentTime+.01)throw Error('Lectura demasiado lenta. Reanuda la reproducción.');
-   queue(batch,when);next+=frames;fill()
+   queue(batch,when);next+=block;fill()
   }catch(e){if(!stopped){halt(false);toast(e.message)}}
  }
  return {input,async prime(offset){
    if(!routes.length)return;
-   at=Math.round(offset*frames);next=at+frames;prepared=await prepare(at)
-  },start(when){if(!routes.length)return;origin=when;queue(prepared,when);prepared=null;fill()},
+   // Amortise 72 file reads and worker messages over two seconds.
+   // With 144 channels, each such page occupies at most 53 MiB at 48 kHz.
+   if(routes.length>=24&&frames<=48000){block=2*frames;lookAhead=4.35}
+   at=Math.round(offset*frames);next=at;
+   prepared=[];
+   const depth=block>frames?2:1;
+   for(let k=0;k<depth&&!stopped&&routes.some(v=>v.audio.length>next);k++){
+    const page=await prepare(next);
+    if(stopped)return;
+    prepared.push(page);next+=block
+   }
+  },start(when){if(!routes.length)return;origin=when;prepared.forEach((page,i)=>queue(page,when+i*block/frames));prepared=null;fill()},
   stop(){stopped=true;clearTimeout(timer);for(const src of live){src.stop();src.disconnect()}live.clear();routes.forEach(({bus})=>bus.disconnect())}}
 }

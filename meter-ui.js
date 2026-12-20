@@ -42,7 +42,7 @@ $('meterPause').onclick=()=>{meterPaused=!meterPaused;pressed($('meterPause'),me
 $('levels').onclick=()=>{
  desk.hidden=!desk.hidden;if(desk.hidden)return;
  monitorNames=layouts[mode.slice(1)]||['L','R'];meterChannels();paintReadout();
- $('gain').value=masterDb;$('gain').oninput();fitPanel(desk)
+ $('gain').value=masterDb;$('gain').oninput()
 };
 $('meterClose').onclick=()=>desk.hidden=true;
 groupInput($('gain'));

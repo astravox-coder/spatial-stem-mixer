@@ -74,10 +74,12 @@ async function bounce(profile,list,progress,sink=null){
  let [az,el]=direction(ch.s,ch.side);if(!ch.s.d&&!el)az=0;
  ch.weights=(profile==='st'?stereo(az,el):matrix(az,el,layouts[profile.slice(1)])).map(v=>v*ch.gain)
  }
- const block=Math.max(12000,Math.min(rate*4,Math.floor(2400000/Math.max(n,emitters.length))));
+ const binaural=profile==='bin'&&sameRate?await BatchFIR.offline(list,rate,masterDb):null;
+ const size=Math.max(12000,Math.min(rate*4,Math.floor(2400000/Math.max(n,emitters.length))));
+ const block=binaural?128*Math.floor(size/128):size;
  for(let pos=0;pos<frames;pos+=block){
  let count=Math.min(frames-pos,block),result;
- const lead=profile==='bin'?Math.min(pos,1024):0;
+ const lead=profile==='bin'&&!binaural?Math.min(pos,1024):0;
  const pages=await Promise.all(list.map(s=>audioPage(s.audio,pos-lead,count+lead)));
  const buffers=new Map(list.map((s,i)=>[s,pages[i]]));
  const empty=new Float32Array(0);
@@ -99,6 +101,7 @@ async function bounce(profile,list,progress,sink=null){
  }
  result=encodePCM([...bus,...arrays.slice(10).map(a=>a)],count,0,[...bed.map(()=>1),...gains.slice(10)])
  }else if(isAdm)result=encodePCM(arrays,count,0,gains);
+ else if(binaural)result=encodePCM(binaural(arrays,count),count);
  else if(profile==='bin'||!sameRate){
  const ac=new OfflineAudioContext(n,count+lead,rate),graph=mixGraph(ac,list.map((s,i)=>({...s,audio:pages[i]})).filter(s=>s.audio),profile,ac.destination);
  graph.start(0,0);const rendered=await ac.startRendering();
@@ -126,7 +129,7 @@ async function bounce(profile,list,progress,sink=null){
  return {blob:new Blob(parts,{type:'audio/wav'}),peak}
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000)}
-function snapshot(){return {version:'1.2.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
+function snapshot(){return {version:'1.3.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
 function saveSettings(){download(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}),'Dolby-Renderer-Session.json')}
 async function readSettings(file){
  try{
@@ -150,7 +153,9 @@ function showExport(){
  for(let k of Object.keys(admOptions))$(k).onchange=()=>admOptions[k]=+$(k).value;
  type.onchange=()=>{
  const v=type.value,L=layouts[v.slice(1)],master=v==='master',n=master?10+stems.reduce((a,s)=>a+(s.toBed?0:s.n),0):L?.length||(v==='adm'?stems.reduce((a,s)=>a+s.n,0):2);
+ const opening=master&&$('masterOptions').hidden;
  $('masterOptions').hidden=$('capacity').hidden=!master;
+ if(opening&&$('modal').open)Windows.reveal($('masterOptions'));
  $('assignBed').hidden=!master||n<=128;
  $('build').disabled=master&&n>128;
  $('capacity').textContent=(n-10)+' / 118 '+tr('objetos')+' · '+stems.filter(s=>s.toBed).length+' '+tr('pistas en la cama')+(n>128?' · '+tr('Exceso de objetos'):'');

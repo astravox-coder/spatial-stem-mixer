@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e1e5e9">
-<title>Dolby Renderer by astravox · 1.2</title>
+<title>Dolby Renderer by astravox · 1.3</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
 <body>
 
 <header class="bar">
-<div class="workspaceTitle"><button id="menu" title="Mostrar u ocultar pistas" data-i="menu"></button><div class="brand" translate="no">Dolby Renderer <small>by astravox</small></div></div>
+<div class="workspaceTitle"><button id="menu" aria-controls="panel" aria-expanded="true" title="Mostrar u ocultar pistas" data-i="menu"></button><div class="brand" translate="no">Dolby Renderer <small>by astravox</small></div></div>
 <nav><button id="roomTab" class="active" data-i="spatial">Sala 3D</button><button id="pairTab" data-i="compare">Análisis</button></nav>
 <div class="actions"><button id="theme" data-i="theme" title="Modo oscuro" aria-pressed="false"></button>
 <button id="glassButton" data-i="glass" title="Liquid Glass" aria-expanded="false" aria-controls="glassPanel"></button>
@@ -40,13 +40,15 @@
 <button id="home" data-i="focus" title="Restablecer cámara"></button>
 </div>
 <div id="hud"><button id="minusZoom" data-i="minus" title="Alejar"></button><span id="cam"></span><button id="plusZoom" data-i="plus" title="Acercar"></button></div>
-<aside id="panel" class="glass">
+<aside id="panel">
+<div id="trackBody" class="glass">
 <div class="panelTitle"><strong><span>Pistas</span> <small id="count"></small></strong><button id="undo" title="Deshacer edición" data-i="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled></button><button id="redo" title="Rehacer edición" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" data-i="redo" disabled></button><button id="session" title="Sesión" data-i="dots"></button></div>
 <div id="tracks"></div>
-<div class="bottomRow"><button id="add2" data-i="plus">Añadir pistas</button></div>
-<div class="language"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language" aria-label="Idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></div><div class="grip"></div></aside>
+</div>
+<button id="add2" class="glass" data-i="plus">Añadir pistas</button>
+<label class="glass language"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language" aria-label="Idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></label><div class="grip"></div></aside>
 <aside id="inspector" class="glass">
-<div id="dragbar"><div class="windowKeys"><button id="close" title="Ocultar inspector" data-i="x"></button><button id="collapse" title="Plegar inspector" data-i="minus"></button></div><span data-i="sliders"></span><strong id="obj"></strong></div>
+<div id="dragbar"><div class="windowKeys"><button id="close" title="Ocultar inspector" data-i="x"></button><button id="collapse" aria-controls="inside" aria-expanded="true" title="Plegar inspector" data-i="minus"></button></div><span data-i="sliders"></span><strong id="obj"></strong></div>
 <div id="inside">
 <div id="meta"></div>
 <div class="scope"><span class="padCaption" id="frontCaption">Frente</span><canvas id="pad" aria-label="Posición horizontal" aria-describedby="frontCaption backCaption"></canvas><span class="padCaption" id="backCaption">Atrás</span><button id="reset" data-i="reset" title="Restablecer posición y nivel"></button></div>
@@ -83,9 +85,9 @@
 <p>El ajuste busca el azimut, la anchura y la ganancia que producen el menor error de señal en el modo Estéreo. Usa una posición frontal estática a 0° de elevación. Dos canales por sí solos no determinan la altura, la distancia ni la posición frontal o posterior.</p>
 </div></main>
 <footer class="glass">
-<div class="transport"><button id="play" title="Reproducir"></button><button id="stop" data-i="stop" title="Detener"></button><button id="loop" data-i="loop" title="Repetir" aria-pressed="false"></button></div>
+<div class="transport"><button id="play" title="Reproducir"></button><button id="stop" data-i="stop" data-symbol="stop.fill" title="Detener"></button><button id="loop" data-i="loop" title="Repetir" aria-pressed="false"></button></div>
 <div id="timeline">
- <div class="progressLine"><i></i></div>
+ <div class="progressLine" aria-hidden="true"><i></i></div>
  <div class="time"><span id="clock">0:00.00</span><span id="duration">−0:00.00</span></div>
  <input id="seek" type="range" aria-label="Posición de reproducción" min="0" max="1" step=".000001" value="0">
 </div>
@@ -94,5 +96,5 @@
 </footer>
 <dialog id="modal"><div class="panelTitle"><strong id="title"></strong><button data-i="x" id="dismiss" title="Cerrar"></button></div><div id="content"></div></dialog>
 <div id="toast" hidden role="status"></div>
-<script src="envelope.js"></script><script src="paging.js"></script><script src="engine.js"></script><script src="orbs.js"></script><script src="scene.js"></script><script src="head.js"></script><script src="adm.js"></script><script src="output.js"></script><script src="icons.js"></script><script src="mixer.js"></script><script src="locale.js"></script><script src="pairs.js"></script>
-<script src="optics.js"></script><script src="glass.js"></script><script src="meter-ui.js"></script><script src="gestures.js"></script></body></html>
+<script src="envelope.js"></script><script src="paging.js"></script><script src="engine.js"></script><script src="batch.js"></script><script src="orbs.js"></script><script src="scene.js"></script><script src="head.js"></script><script src="adm.js"></script><script src="output.js"></script><script src="icons.js"></script><script src="mixer.js"></script><script src="locale.js"></script><script src="pairs.js"></script>
+<script src="optics.js"></script><script src="windows.js"></script><script src="glass.js"></script><script src="meter-ui.js"></script><script src="gestures.js"></script></body></html>

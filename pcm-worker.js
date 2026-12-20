@@ -28,9 +28,17 @@ function page(a,from,count){
  const channels=[];
  for(let ch=0;ch<n;ch++){
   const data=new Float32Array(end-start);
-  for(let i=lo-start,b=ch*bits/8;i<hi-start;i++,b+=align){
-   const val=fmt===3?v.getFloat32(b,true):bits===16?v.getInt16(b,true)/32768:bits===24?((v.getUint16(b,true)|(v.getInt8(b+2)<<16))/8388608):v.getInt32(b,true)/2147483648;
-   data[i]=Number.isFinite(val)?val:0
+  // Select the decoder once for the whole page.
+  let i=lo-start,b=ch*bits/8;
+  const last=hi-start;
+  if(fmt===3){
+   for(;i<last;i++,b+=align){const val=v.getFloat32(b,true);data[i]=Number.isFinite(val)?val:0}
+  }else if(bits===24){
+   for(;i<last;i++,b+=align)data[i]=(v.getUint16(b,true)|(v.getInt8(b+2)<<16))/8388608
+  }else if(bits===16){
+   for(;i<last;i++,b+=align)data[i]=v.getInt16(b,true)/32768
+  }else{
+   for(;i<last;i++,b+=align)data[i]=v.getInt32(b,true)/2147483648
   }
   if(!filter){channels.push(data);continue}
   const {bank,taps,half}=filter,dst=new Float32Array(count);

@@ -100,16 +100,22 @@ function compactBadge(x,y,label,active){
 function ink(light,dark){return darkMode?dark:light}
 function badge(x,y,label,active){
  g.save();g.translate(x,y);g.beginPath();g.roundRect(-15,-10,30,20,7);
- g.save();g.clip();
- const scale=cv.width/cv.clientWidth;
- const refraction=typeof Optics==='undefined'?1:Optics.power;
- for(let i=0;i<3;i++){
-  const w=15-i*1.5,h=10-i*1.5,c=1-refraction*(.21-.083*i);
-  g.beginPath();g.roundRect(-w,-h,2*w,2*h,7-i*1.5);
-  g.save();g.clip();g.drawImage(behind,(x-w*c)*scale,(y-h*c)*scale,2*w*c*scale,2*h*c*scale,-w,-h,2*w,2*h);g.restore()
+ const power=typeof Optics==='undefined'?0:Optics.power;
+ if(!active&&power>0){
+  // At label scale the lip occupies just two CSS pixels. Concentric
+  // subpixel samples converge on an unscaled, undistorted centre.
+  const scale=cv.width/cv.clientWidth,rim=2,steps=Math.ceil(3*scale);
+  for(let i=0;i<=steps;i++){
+   const d=i*rim/steps,w=15-d,h=10-d;
+   const bend=power*rim*Optics.ray(.5+.5*Math.cos(Math.PI*i/steps));
+   const bx=w-bend,by=h-bend;
+   g.save();g.beginPath();g.roundRect(-w,-h,2*w,2*h,7-d);g.clip();
+   g.drawImage(behind,(x-bx)*scale,(y-by)*scale,2*bx*scale,2*by*scale,-w,-h,2*w,2*h);
+   g.restore()
+  }
+  g.beginPath();g.roundRect(-15,-10,30,20,7)
  }
- g.beginPath();g.roundRect(-15,-10,30,20,7);
- g.restore();g.shadowColor='#191a242b';g.shadowOffsetY=3;g.shadowBlur=6;const tint=(typeof Optics==='undefined'?24:Optics.tint)/100;
+ g.shadowColor='#191a242b';g.shadowOffsetY=3;g.shadowBlur=6;const tint=(typeof Optics==='undefined'?24:Optics.tint)/100;
  g.fillStyle=active?'#0086ff':ink('rgba(255,255,255,'+(.49+.43*tint)+')','rgba(56,61,73,'+(.57+.36*tint)+')');g.fill();g.shadowBlur=g.shadowOffsetY=0;
  g.strokeStyle=ink('#ffffffeb','#ffffff62');g.lineWidth=.6;g.stroke();textAt(label,0,.5,active?'#fff':ink('#191b1f','#fff'),11);g.restore()
 }
@@ -121,7 +127,8 @@ function renderRoom(){
  const layout=layouts[mode.slice(1)]||layouts['7.1.4'];
  $('layout').textContent=showBoxes?tr('Altavoces')+' '+(layouts[mode.slice(1)]?mode.slice(1):'7.1.4'):tr('Objetos')+' · '+stems.reduce((n,s)=>n+s.n,0);
  $('cam').textContent=tr('Zoom')+' '+Math.round(zoom*100)+' %';
- window.roomBounds=[Math.min(...pts.map(q=>q.x))-42,Math.min(...pts.map(q=>q.y))-36,Math.max(...pts.map(q=>q.x))+42,Math.max(...pts.map(q=>q.y))+36];
+ // Include the projected room plus any badges that extend past it.
+ const bounds=window.roomBounds=[Math.min(...pts.map(q=>q.x))-24,Math.min(...pts.map(q=>q.y))-24,Math.max(...pts.map(q=>q.x))+24,Math.max(...pts.map(q=>q.y))+24];
  const floor=[pts[0],pts[1],pts[3],pts[2]];
  g.save();g.shadowColor='#38455e4a';g.shadowOffsetY=14;g.shadowBlur=22;path(floor,ink('#5e708629','#8694ae25'));g.restore();
  const shade=P([0,-3.56,0]);g.save();g.translate(shade.x,shade.y);g.scale(1,Math.max(.22,Math.abs(Math.sin(pitch))));
@@ -190,6 +197,8 @@ function renderRoom(){
     !hitList.some(o=>Math.hypot(Math.max(0,Math.abs(o.x-x)-15),Math.max(0,Math.abs(o.y-y)-10))<o.radius+(selected.has(o.s)?6:0)));
   if(!valid&&!active)continue;
   const [x,y]=valid||[q.x,q.y-r-15];
+  bounds[0]=Math.min(bounds[0],x-18);bounds[1]=Math.min(bounds[1],y-14);
+  bounds[2]=Math.max(bounds[2],x+18);bounds[3]=Math.max(bounds[3],y+14);
   occupied.push([x,y]);(compact?compactBadge:badge)(x,y,String(index+1).padStart(2,'0'),active)
  }
 }
@@ -256,7 +265,7 @@ cv.onpointermove=e=>{
  else if(v&&p){let dx=v[0]-p[0],dz=v[1]-p[1],co=Math.cos(drag.twist),si=Math.sin(drag.twist);xx+=dx*co-dz*si;zz+=dx*si+dz*co}
  o.t.az=Math.round(Math.atan2(xx,-zz)/rad);o.t.d=+metres(Math.hypot(xx,zz)).toFixed(2)
  }
- changed()
+ window.followObjectRanges?.(e.pointerId);changed()
  }
  draw()
 };
@@ -269,6 +278,6 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>changeView(b.d
 $('home').onclick=()=>changeView('iso');
 $('speakers').onclick=()=>{showBoxes=!showBoxes;pressed($('speakers'),showBoxes);draw()};
 function placePad(e){let [x,y]=xy(e,pad);x-=pad.clientWidth/2;y-=pad.clientHeight/2;let d=+metres(5.7*Math.hypot(x,y)/padRadius(pad.clientWidth,pad.clientHeight)).toFixed(2);
- for(let s of selected){s.az=Math.round(Math.atan2(x,-y)/rad);s.d=d}changed()}
+ for(let s of selected){s.az=Math.round(Math.atan2(x,-y)/rad);s.d=d}window.followObjectRanges?.(e.pointerId);changed()}
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);remember();placePad(e)};
 pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))placePad(e)};

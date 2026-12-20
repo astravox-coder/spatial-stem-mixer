@@ -57,82 +57,65 @@ const themeGlyph=(()=>{
  change(false);
  return change
 })();
-$('theme').onclick=()=>{
+// Cross-fade the two fully rendered themes. This includes every canvas,
+// slider, glass edge, glyph and backdrop rather than just the body paint.
+let appearance=null,switchId=0;
+const rootUI=document.documentElement;
+function switchAppearance(){
+ const id=++switchId;
  darkMode=!darkMode;
  try{localStorage.spatialTheme=darkMode?'dark':'light'}catch{}
- applyTheme();
- themeGlyph(!reduceMotion.matches)
-};
+ const motion=!reduceMotion.matches&&!document.hidden;
+ const apply=()=>{
+  if(switchId!==id)return;
+  applyTheme();
+  if(motion&&!$('room').hidden){renderRoom();renderPad();Optics.flush()}
+ };
+ appearance?.skipTransition();appearance=null;
+ rootUI.removeAttribute('data-blending');
+ for(const c of document.querySelectorAll('.oldCanvas'))c.remove();
+ if(!motion){apply();themeGlyph(false);return}
+ themeGlyph(true);
+ const easing=darkMode?'cubic-bezier(.29,.56,.65,.95)':'cubic-bezier(.34,.12,.7,.39)';
+ rootUI.style.setProperty('--theme-curve',easing);
+ if(typeof document.startViewTransition==='function'){
+  rootUI.dataset.blending='scene';
+  try{
+   const vt=appearance=document.startViewTransition(apply);
+   vt.ready.catch(()=>{});
+   vt.finished.catch(()=>{}).then(()=>{
+    if(appearance===vt){appearance=null;rootUI.removeAttribute('data-blending')}
+   });
+   return
+  }catch{}
+ }
+ // Older browsers: dissolve old canvas pixels in place over live ones.
+ rootUI.dataset.blending='colors';
+ for(const c of document.querySelectorAll('canvas:not(.oldCanvas)')){
+  if(!c.width||!c.height||!c.clientWidth||c.getBoundingClientRect().top>innerHeight)continue;
+  const copy=document.createElement('canvas');copy.className='oldCanvas';
+  copy.setAttribute('aria-hidden','true');
+  copy.width=c.width;copy.height=c.height;
+  copy.getContext('2d').drawImage(c,0,0);
+  const p=getComputedStyle(c);
+  Object.assign(copy.style,{position:'absolute',pointerEvents:'none',left:c.offsetLeft+'px',top:c.offsetTop+'px',
+   width:c.clientWidth+'px',height:c.clientHeight+'px',borderRadius:p.borderRadius,zIndex:p.zIndex});
+  c.after(copy);copy.animate([{opacity:1},{opacity:0}],{duration:480,easing}).finished.catch(()=>{}).then(()=>copy.remove())
+ }
+ apply();
+ setTimeout(()=>{if(switchId===id)rootUI.removeAttribute('data-blending')},510)
+}
+$('theme').onclick=switchAppearance;
+
 applyTheme();
 for(const id of ['plusZoom','minusZoom'])$(id).onclick=()=>{zoom=clamp(zoom*(id==='plusZoom'?1.12:1/1.12),.52,3.8);draw()};
-function limits(p){
- return p.tagName==='DIALOG'?[innerWidth,innerHeight]:[$('room').clientWidth,$('room').clientHeight]
-}
-function fitPanel(p,x=p.offsetLeft,y=p.offsetTop){
- const [W,H]=limits(p);
- p.style.left=clamp(x,0,W-p.offsetWidth)+'px';p.style.top=clamp(y,0,H-p.offsetHeight)+'px';p.style.right='auto';
- if(p.tagName==='DIALOG'){p.style.margin='0';p.style.bottom='auto'}
-}
-const floating=[$('panel'),$('inspector'),$('meterDesk'),$('modal')];
-for(const p of floating){
- p.querySelector('.grip')?.remove();
- const title=p.firstElementChild;
- for(const edge of ['nw','ne','sw','se','move']){
-  const el=edge==='move'?title:document.createElement('div');
-  if(el!==title){el.className='grip '+edge;el.dataset.edge=edge;el.setAttribute('aria-hidden','true');p.append(el)}
-  el.onpointerdown=e=>{
-   if(e.button!==0||e.target.closest('button'))return;
-   const x=e.clientX,y=e.clientY,left=p.offsetLeft,top=p.offsetTop,w=p.offsetWidth,h=p.offsetHeight;
-   const [W,H]=limits(p),right=left+w,bottom=top+h;
-   const minW=Math.min(w,p.id==='panel'?226:246),minH=Math.min(h,p.id==='meterDesk'?300:p.tagName==='DIALOG'?190:155);
-   let moving=el===title||e.shiftKey,started=false;
-   el.setPointerCapture(e.pointerId);
-   const hold=setTimeout(()=>{if(!started)moving=true},380);
-   el.onpointermove=ev=>{
-    if(!el.hasPointerCapture(ev.pointerId))return;
-    const dx=ev.clientX-x,dy=ev.clientY-y;
-    if(!started&&Math.hypot(dx,dy)<2)return;
-    if(!started){
-     fitPanel(p,left,top);started=true;
-     p.classList.add('moving');p.dataset.dragging=moving?'move':edge;
-     if(!moving){p.style.width=w+'px';p.style.height=h+'px'}
-    }
-    if(moving){fitPanel(p,left+dx,top+dy);Optics.schedule();return}
-    const west=edge[1]==='w',north=edge[0]==='n';
-    const nw=clamp(w+(west?-dx:dx),minW,west?right:W-left);
-    const nh=clamp(h+(north?-dy:dy),minH,north?bottom:H-top);
-    p.style.width=nw+'px';p.style.height=nh+'px';
-    p.style.left=(west?right-nw:left)+'px';p.style.top=(north?bottom-nh:top)+'px';Optics.schedule();if(p.id==='inspector')renderPad()
-   };
-   el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>{
-    clearTimeout(hold);p.classList.remove('moving');delete p.dataset.dragging;el.onpointermove=null;
-    if(started){fitPanel(p);if(p.id==='panel')drawWaves();draw();Optics.schedule()}
-   }
-  };
-  el.ondblclick=e=>{if(!e.target.closest('button')){resetWindow(p);draw()}}
- }
- if(p.tagName==='DIALOG'){
-  p.addEventListener('close',()=>resetWindow(p));continue
- }
- new ResizeObserver(()=>{
-  if(p.hidden||p.classList.contains('moving'))return;
-  if(p.style.left)fitPanel(p);if(p.id==='panel')drawWaves();draw();Optics.schedule()
- }).observe(p)
-}
-function resetWindow(p){for(const key of ['left','top','right','bottom','width','height','margin'])p.style[key]=''}
-addEventListener('resize',()=>{for(const p of floating)if(p.style.left&&p.offsetWidth)fitPanel(p)});
 const glassPanel=$('glassPanel'),glassButton=$('glassButton');
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function glassPopover(open){
  glassPanel.hidden=!open;
  glassButton.setAttribute('aria-expanded',String(open));
  if(!open)return;
- const btn=glassButton.getBoundingClientRect(),bar=glassButton.closest('header').getBoundingClientRect();
- const left=clamp(btn.left-bar.left+(btn.width-glassPanel.offsetWidth)/2,10,bar.width-glassPanel.offsetWidth-10);
- glassPanel.style.left=left+'px';glassPanel.style.transformOrigin=btn.left-bar.left-left+btn.width/2+'px top';
- if(!reduceMotion.matches)glassPanel.animate([
-  {transform:'scale(.8,.65)',opacity:0},{transform:'scale(1.026,1.045)',opacity:1,offset:.6},{transform:'scale(1)',opacity:1}
- ],{duration:310,easing:'cubic-bezier(.19,.74,.3,1)'})
+ Windows.positionPopover();Windows.reveal(glassPanel)
 }
 glassButton.onclick=()=>glassPopover(glassPanel.hidden);
 $('glassAmount').oninput=e=>Optics.apply(e.target.value);
@@ -148,7 +131,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!glassPanel.hidden){glassPopover(false);glassButton.focus()}
 });
 addEventListener('resize',()=>{if(!glassPanel.hidden)glassPopover(true)});
-Optics.init();
+Optics.init();Windows.init();
 document.addEventListener('pointermove',e=>{
  const el=e.target.closest?.('.glass,nav,.actions,#menu,#hud,dialog');
  if(!el||e.pointerType==='touch')return;

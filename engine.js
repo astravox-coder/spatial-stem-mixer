@@ -84,14 +84,26 @@ function bFilter(ac,az,el){
  ir.forEach((a,i)=>buf.copyToChannel(a,i));const c=ac.createConvolver();c.normalize=false;c.buffer=buf;return c
 }
 function ramp(g,x,ac){const t=ac.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(x,t,.009)}
-function mixGraph(ac,list,profile,output,meters=false,master=masterDb){
+function mixGraph(ac,list,profile,output,meters=false,master=masterDb,module=null){
  const virtual=profile.startsWith('v'),discrete=profile.startsWith('d')&&profile!=='dolby',layout=layouts[profile.slice(1)],count=discrete?layout.length:2;
  const sum=ac.createGain(),merger=ac.createChannelMerger(layout?.length||2),meter=[],voices=[],sources=[];
  sum.channelCount=count;sum.channelCountMode='explicit';sum.channelInterpretation='discrete';sum.gain.value=amp(master);sum.connect(output);
  if(meters){const split=ac.createChannelSplitter(count);sum.connect(split);
  for(let i=0;i<count;i++){const a=ac.createAnalyser();a.fftSize=2048;a.data=new Float32Array(a.fftSize);split.connect(a,i);meter.push(a)}}
- if(virtual){let splitter=ac.createChannelSplitter(layout.length);merger.connect(splitter);
- layout.forEach((name,i)=>{if(name!=='LFE'){let c=bFilter(ac,...speakers[name]);splitter.connect(c,i);c.connect(sum)}else{let g=ac.createGain();g.gain.value=Math.SQRT1_2;splitter.connect(g,i);g.connect(sum)}})}
+ const emitters=virtual?layout.filter(n=>n!=='LFE').map(n=>({
+  n:1,az:speakers[n][0],el:speakers[n][1],width:0,d:1
+ })):list;
+ const accelerator=module?BatchFIR.create(module,ac,emitters,sum):null;
+ if(virtual){
+  const splitter=ac.createChannelSplitter(layout.length);merger.connect(splitter);
+  let slot=0;
+  layout.forEach((name,i)=>{
+   if(name==='LFE'){
+    const g=ac.createGain();g.gain.value=Math.SQRT1_2;splitter.connect(g,i);g.connect(sum)
+   }else if(accelerator)accelerator.speaker(splitter,i,slot++);
+   else{const c=bFilter(ac,...speakers[name]);splitter.connect(c,i);c.connect(sum)}
+  })
+ }
  else if(discrete||profile==='st')merger.connect(sum);
  // Linear convolution permits summing identical directions before the FIR.
  // Gain and mute stay independent upstream of the shared kernels.
@@ -110,7 +122,9 @@ function mixGraph(ac,list,profile,output,meters=false,master=masterDb){
  function source(audio){if(audio.file)return pages.input(audio);let node=ac.createBufferSource();node.buffer=audio;sources.push(node);return node}
  if(profile==='apple'||profile==='dolby'){const ref=profile==='apple'?refA:refD;if(!ref)throw Error('Carga primero la referencia.');source(ref.audio).connect(sum)}
  else for(let s of list){
- const src=source(s.audio),split=ac.createChannelSplitter(s.n);src.connect(split);
+ const src=source(s.audio);
+ if(accelerator&&!virtual){voices.push(accelerator.attach(src,s,voices.length));continue}
+ const split=ac.createChannelSplitter(s.n);src.connect(split);
  sides(s).forEach((side,ch)=>{
  const input=ac.createGain();input.gain.value=audible(s,list)?trim(s):0;split.connect(input,ch);
  let branch,coords,timer,gains,last=-1,sub;
@@ -145,13 +159,14 @@ function mixGraph(ac,list,profile,output,meters=false,master=masterDb){
  }
  let tapSource=sum;
  if(meters&&virtual){tapSource=ac.createGain();tapSource.channelCount=layout.length;tapSource.channelCountMode='explicit';tapSource.channelInterpretation='discrete';tapSource.gain.value=amp(master);merger.connect(tapSource)}
- return {sum,tapSource,meter,sources,voices,prime:pages.prime,start(when,at){this.initTap?.(when);pages.start(when);for(let n of sources)if(n.buffer.duration>at)n.start(when,at)},end(){this.disconnectTap?.();pages.stop();voices.forEach(v=>v.clear());for(let n of sources){try{n.stop();n.disconnect()}catch{}}sum.disconnect()}}
+ return {sum,tapSource,meter,sources,voices,accelerator,accelerated:!!accelerator,prime:pages.prime,start(when,at){this.initTap?.(when);accelerator?.start(when);pages.start(when);for(let n of sources)if(n.buffer.duration>at)n.start(when,at)},end(){this.disconnectTap?.();accelerator?.close();pages.stop();voices.forEach(v=>v.clear());for(let n of sources){try{n.stop();n.disconnect()}catch{}}sum.disconnect()}}
 }
 function updateMix(items){if(currentMix)for(let v of currentMix.voices)if(!items||items.includes(v.s))v.change()}
 function lengthSec(){return mode==='dolby'?refD?.audio.duration||0:mode==='apple'?refA?.audio.duration||0:Math.max(0,...stems.map(s=>s.audio.duration))}
 function now(){return playing?clamp(offset+Math.max(0,ctx.currentTime-epoch),0,lengthSec()):offset}
 function halt(reset=true,internal=false){
  if(!internal){playTicket++;loading=false}
+ if(playing&&!internal)drainStrips();
  offset=reset?0:now();playing=false;currentMix?.end();currentMix=null;transport();if(window.meterReady)paintReadout()
 }
 function route(){
@@ -167,7 +182,18 @@ async function start(at=offset){
  try{
  halt(false,true);const ac=context();await ac.resume();if(ticket!==playTicket)return;if(ac.state!=='running')throw Error('Vuelve a pulsar reproducir para activar el audio.');
  if(mode==='bin'||mode.startsWith('v'))await loadBank;
- if(ticket!==playTicket)return;route();currentMix=mixGraph(ac,stems,mode,ac.destination,true);
+ if(ticket!==playTicket)return;
+ const module=await BatchFIR.prepare(ac,mode,stems);
+ if(ticket!==playTicket)return;route();
+ currentMix=mixGraph(ac,stems,mode,ac.destination,true,masterDb,module);
+ if(currentMix.accelerator){
+  try{await currentMix.accelerator.ready}
+  catch{
+   if(ticket!==playTicket)return;
+   currentMix.end();currentMix=mixGraph(ac,stems,mode,ac.destination,true)
+  }
+  if(ticket!==playTicket)return
+ }
  offset=at>=lengthSec()?0:Math.max(0,at);const graph=currentMix;await Promise.all([graph.prime(offset),connectMeter(ac,graph,mode)]);if(graph!==currentMix)return;epoch=ac.currentTime+.12;currentMix.start(epoch,offset);playing=true;
  }catch(e){if(ticket===playTicket){halt(false);toast(e.message)}}finally{if(ticket===playTicket){loading=false;transport()}}
 }

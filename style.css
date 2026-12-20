@@ -9,7 +9,7 @@ button,select{cursor:pointer;touch-action:manipulation}
 button{display:inline-flex;justify-content:center;align-items:center;min-height:34px;border:0;border-radius:30px;background:none;gap:7px;font-weight:500;padding:0 12px;white-space:nowrap;transition:background-color .16s,box-shadow .2s,color .14s}
 svg{flex:none}button:not(.hasText):has(svg:only-child):not(.pick){padding-inline:0;width:34px}button:disabled{opacity:.32;cursor:default}
 :focus-visible{outline:3px solid #0086ff99;outline-offset:1px}
-.bar,footer,.actions,nav,.workspaceTitle,.panelTitle,#dragbar,.bottomRow,.sub,#tools,#hud,.transport,.monitor,#editbar,.trackTools,.language{display:flex;align-items:center}
+.bar,footer,.actions,nav,.workspaceTitle,.panelTitle,#dragbar,.sub,#tools,#hud,.transport,.monitor,#editbar,.trackTools,.language{display:flex;align-items:center}
 .bar{justify-content:space-between;position:relative;padding:0 var(--pad);z-index:3}
 .workspaceTitle{gap:13px}.brand{font-size:21px;letter-spacing:-.76px;font-weight:650}
 nav{position:absolute;left:50%;transform:translateX(-50%);gap:1px}
@@ -20,52 +20,63 @@ nav button.active,#tools button.on,.on{color:var(--a);background-color:#16192311
 #menu{min-width:43px;min-height:43px}
 .actions #add:before{content:'';border-left:1px solid var(--line);height:18px;margin-left:-5px;margin-right:7px}
 main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100%;cursor:grab;touch-action:none}#space:active{cursor:grabbing}
-/* Clear material for compact controls and a denser material under text.
-   The optical canvas takes its pixels from the room, below all glyphs. */
+/* A live, blurred body under a separate transparent, refracting edge. */
 :where(.glass,dialog,nav,.actions,#menu,#hud,#pair section){
  --lens:blur(0px);--radius:var(--round);--blur:var(--clear-blur,2px);--tint:var(--glass-alpha,.22);
- --coat:linear-gradient(rgb(28 40 64 / var(--veil,.034)),rgb(28 40 64 / var(--veil,.034))),
-   radial-gradient(ellipse 124px 26px at var(--shine,21%) 0%,#fff5,transparent),
-   rgb(255 255 255 / var(--tint));
+ --milk:255 255 255;--glint:#ffffff3d;
+ --coat:radial-gradient(ellipse 145px 22px at var(--shine,25%) -3px,var(--glint),transparent),
+  rgb(var(--milk) / var(--tint));
  border:0;border-radius:var(--radius);
  background:var(--coat);
- box-shadow:0 5px 19px #131a2b13,0 1.5px 3px #131a2b09,inset 0 1px 4px #ffffff38,inset 0 -1px 4px #ffffff35;
- -webkit-backdrop-filter:saturate(139%) blur(var(--blur));
- backdrop-filter:saturate(139%) blur(var(--blur)) var(--lens);
+ box-shadow:0 4px 15px #16224112,0 1px 3px #131a2b08,inset 0 .65px 2px #ffffff6b,inset 0 -.5px 1px #ffffff3b;
+ -webkit-backdrop-filter:saturate(134%) blur(var(--blur));
+ backdrop-filter:saturate(134%) blur(var(--blur)) var(--lens);
  isolation:isolate
 }
 :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{
  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;
  opacity:.58;
- background:conic-gradient(from var(--gleam,315deg),#fff,#fff4 49deg,#3b445325 83deg,#fff3 114deg,#fff 177deg,#fff2 235deg,#2b354d15 270deg,#fff5 305deg,#fff);
+ background:conic-gradient(from var(--gleam,315deg),#fff,#fff5 46deg,#35445b35 82deg,#fff3 125deg,#fff 179deg,#fff3 228deg,#1e2d431c 274deg,#fff9 315deg,#fff);
  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
  -webkit-mask-composite:xor;mask-composite:exclude
 }
-:is(.glass,dialog,nav,.actions,#menu,#hud):has(>.optical:not([hidden])):before{
- content:'';position:absolute;inset:0;background:var(--coat);border-radius:inherit;opacity:var(--edge-coat,.68);
- box-shadow:inset 0 1px 4px #fff3,inset 0 -1px 4px #fff1;
- z-index:-1;pointer-events:none
-}
-.optical{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:-2;filter:saturate(1.32)}
-:where(aside.glass,dialog,#glassPanel){--tint:var(--regular-alpha,.31);--blur:var(--regular-blur,4px)}
-dialog,#glassPanel,#meterDesk{--tint:calc(.38 + var(--regular-alpha,.31)*.62);--blur:calc(var(--regular-blur,4px) + 6px)}
-nav,.actions,#menu,#tools,#hud,#showInspect,footer.glass{--radius:55px}
+.optical{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:-1}
+:where(aside.glass,#trackBody,dialog,#glassPanel){--tint:var(--regular-alpha,.31);--blur:var(--regular-blur,4px)}
+dialog,#glassPanel,#meterDesk{--tint:calc(.36 + var(--regular-alpha,.31)*.61);--blur:calc(var(--regular-blur,4px) + 6px)}
+nav,.actions,#menu,#tools,#hud,#showInspect,footer.glass,#add2,.language{--radius:55px}
 .dark :where(.glass,dialog,nav,.actions,#menu,#hud,#pair section){
- --coat:linear-gradient(rgb(10 10 12 / var(--unlit,.11)),rgb(10 10 12 / var(--unlit,.11))),
-  radial-gradient(ellipse 134px 27px at var(--shine,23%) 0,#ffffff12,transparent),
-  rgb(99 100 107 / var(--tint));
- box-shadow:inset 0 1px 4px #ffffff0c,inset 0 -1px 4px #ffffff0c,0 7px 22px #0003
+ --glint:#ffffff0d;--milk:48 48 51;
+ box-shadow:inset 0 .8px 2px #ffffff12,inset 0 -.5px 2px #ffffff09,0 6px 20px #0002
 }
-.dark :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{opacity:.32}
+.dark :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{opacity:.26}
 @media(min-resolution:1.9dppx){
  :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{padding:.5px;opacity:.8}
  .dark :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{opacity:.52}
 }
 .actions,#menu,#pair section,footer{position:relative}
 aside,#tools,#layout,#hud,#showInspect{position:absolute}
-aside.glass{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);min-height:140px;max-width:100%;display:flex;flex-direction:column;overflow:hidden;}
-#panel{left:var(--pad);width:var(--side);z-index:1}
+aside.glass,#panel{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);min-height:140px;max-width:100%;display:flex;flex-direction:column;overflow:hidden;}
+#panel{left:var(--pad);width:var(--side);z-index:1;overflow:visible;gap:11px;min-height:min(235px,100%);pointer-events:none}
+#panel>*{pointer-events:auto}
+#trackBody{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;position:relative}
+#panel.moving{box-shadow:none}
+#panel.moving>:is(.glass){box-shadow:0 9px 24px #0d162328,inset 0 .65px 1px #ffffff40}
+#panel :is(.language,#add2){
+ position:relative;flex:none;width:100%;margin:0;min-height:45px;
+ padding:0 var(--inset);gap:10px;justify-content:flex-start;font-size:14px;font-weight:540;
+}
+#panel #add2{color:var(--a)}
+#panel :is(#add2,.language)>svg{width:18px;height:18px}
+#panel #language{display:block;flex:1;min-width:0;max-width:none;height:45px;min-height:0;padding-left:28px}
+#panel .language>svg{position:absolute;left:var(--inset);pointer-events:none}
+#panel .language{cursor:pointer}
+#panel #tracks{padding-bottom:14px}
+#panel .grip.sw,#panel .grip.se{width:20px;height:20px}
+@media(max-height:600px){
+ #panel{gap:7px;min-height:min(184px,100%)}
+ #panel :is(.language,#add2),#panel #language{min-height:35px;height:35px}
+}
 #inspector{right:var(--pad);width:var(--ins);z-index:2}
 .panelTitle,#dragbar{gap:1px;padding:12px 14px 9px 20px;touch-action:none;cursor:grab}
 .panelTitle strong,#dragbar strong{font-weight:650;letter-spacing:-.5px;font-size:18px;flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -86,8 +97,6 @@ aside.glass{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);min-hei
 .trackTools button,.track .fold{width:26px;min-height:24px;border-radius:7px;padding:0;font-size:11px;font-weight:600;color:#4f5259;background-color:#1719210a}
 .trackTools button.on,#editbar button.on{color:white;background-color:var(--a)}
 .track button.fold{width:16px!important;background:none}.fold svg{width:15px}
-.bottomRow,.language{padding:6px 17px}.bottomRow{border-top:1px solid var(--line)}#add2{color:var(--a);padding:0 3px}#add2 svg{width:17px}
-.language{gap:9px;padding:4px 23px 17px 20px;color:var(--muted);font-size:13px}.language select{flex:1;max-width:none}
 select{min-height:26px;max-width:176px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;padding:0 20px 0 0;border:0;background:url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23434348' stroke-width='1.55' fill='none'/%3E%3C/svg%3E") no-repeat right center}
 option,optgroup{background:#fafafa}
 #inspector.mini{min-height:0;height:auto!important}.mini #inside,.mini .grip{display:none}
@@ -137,7 +146,7 @@ p{color:var(--muted);margin:0;line-height:1.55}
 #readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:space-evenly;text-align:center;font-size:11px;color:var(--muted)}
 #readout b{display:block;color:#161718;font-size:19px;font-weight:550}.readFoot{font-size:12px;color:var(--muted);padding-block:0 9px}
 .masterGain{padding:9px 22px 12px;border-top:1px solid var(--line);font-size:13px}.masterGain output{float:right}
-@media(max-width:620px){#meterDesk{height:min(520px,95%)!important;top:3%}.meterBody{flex-direction:column;min-height:290px}#readout{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){#meterDesk{height:min(520px,95%);top:3%}.meterBody{flex-direction:column;min-height:290px}#readout{grid-template-columns:repeat(2,1fr)}}
 #masterOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #masterOptions label,#objectOptions label{font-size:13px;min-width:0}
 #masterOptions select,#objectOptions select{margin-top:4px}#objectOptions{display:grid;gap:13px}
@@ -150,7 +159,7 @@ p{color:var(--muted);margin:0;line-height:1.55}
  :root{--h:65px;--f:82px}
  .panelTitle,#dragbar{padding-block:8px 5px}.track{padding-block:8px}.sub{margin-top:3px}
  #meta{padding-bottom:2px}#pad{height:clamp(114px,20vh,168px)}.ctrl{padding:1px 0}.ctrl input[type=range]{height:25px}
- #metadata{margin-bottom:3px}#editbar{padding-block:7px 11px}.bottomRow{padding-block:4px}
+ #metadata{margin-bottom:3px}#editbar{padding-block:7px 11px}
  footer.glass{margin-block:4px 12px}
 }
 @media(max-width:1150px){
@@ -181,7 +190,7 @@ p{color:var(--muted);margin:0;line-height:1.55}
 
 nav button{position:relative}nav button.active{background:none}
 nav:before{content:'';position:absolute;left:0;transform:translateX(var(--tab-x));top:4px;bottom:4px;width:var(--tab-w);border-radius:50px;background:#14151b11;transition:transform .36s cubic-bezier(.24,1.27,.42,1),width .3s}
-nav:active:before{background:#ffffff34;box-shadow:inset .5px .5px 1px #fffa,0 3px 10px #191a2230;transform:translateX(var(--tab-x)) scale(1.07,1.18)}
+nav:active:not(:has(.pressing)):before{background:#ffffff34;box-shadow:inset .5px .5px 1px #fffa,0 3px 10px #191a2230;transform:translateX(var(--tab-x)) scale(1.07,1.18)}
 
 
 #angles button.on{background:var(--a);color:white}
@@ -299,19 +308,27 @@ nav svg{width:18.5px;height:18.5px}
 #content #angles button{padding-inline:1px}
 #levels span{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
 /* Scrubber. A single continuous fill and two timestamps below. */
-#timeline{position:relative;flex:1;min-width:50px;height:46px;padding-top:6px;--elapsed:0%;font-variant-numeric:tabular-nums}
-.progressLine{position:absolute;left:0;right:0;top:10px;height:6px;border-radius:10px;overflow:hidden;background:#252c4140;transform-origin:center;transition:transform .41s cubic-bezier(.18,1.48,.39,1),background-color .25s}
-.progressLine i{display:block;width:var(--elapsed);height:100%;background:#fff;transition:background-color .21s}
+#timeline{position:relative;flex:1;min-width:50px;height:46px;padding-top:6px;font-variant-numeric:tabular-nums}
+.progressLine{
+ --rail:6px;position:absolute;left:0;right:0;top:calc(13px - var(--rail)/2);
+ height:var(--rail);border-radius:100px;overflow:hidden;background:#252c4140;
+ transition:height .305s cubic-bezier(.31,.18,.28,1.08),top .305s cubic-bezier(.31,.18,.28,1.08),background-color .23s;
+}
+.progressLine i{display:block;width:100%;height:100%;background:white;transform:scaleX(0);transform-origin:left center;transition:background-color .245s cubic-bezier(.36,0,.27,1)}
+.following .progressLine i,.dragSeek .progressLine i{will-change:transform}
 .dark .progressLine{background:#ffffff3b}
-.dark .progressLine i{background:#e4e4e9}
-.time{position:absolute;top:24px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.1;font-size:12px;letter-spacing:.04px;font-weight:575;color:var(--muted);transition:color .23s,translate .36s cubic-bezier(.2,1.5,.33,1)}
+.dark .progressLine i{background:#d7d7dc}
+.time{position:absolute;top:24px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.1;font-size:12px;letter-spacing:.04px;font-weight:575;color:var(--muted);transition:color .24s,translate .27s cubic-bezier(.28,.23,.29,1.09)}
 #seek{position:absolute;top:0;left:-6px;width:calc(100% + 12px);height:100%;opacity:0;touch-action:none}
 #seek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:12px;height:32px}
 #seek::-moz-range-thumb{width:12px;height:32px;border:none}
 #timeline:has(#seek:focus-visible){outline:2px solid var(--a);outline-offset:3px;border-radius:8px}
-#timeline.dragSeek .progressLine{transform:scaleY(1.78) scaleX(1.003);background:#1a203d46}
+#timeline.dragSeek .progressLine{
+ height:calc(var(--rail)*1.715);top:calc(13.5px - var(--rail)*.8575);
+ background:#1a203d46;transition-duration:.218s,.218s,.15s;transition-timing-function:cubic-bezier(.22,.36,.3,1)
+}
 #timeline.dragSeek i{background:white}
-#timeline.dragSeek .time{color:var(--ink);translate:0 2px}
+#timeline.dragSeek .time{color:var(--ink);translate:0 1px;transition-duration:.06s,.18s}
 .dark #timeline.dragSeek .progressLine{background:#ffffff5b}
 .transport{gap:3px}
 #play{width:45px;min-width:45px;height:45px;position:relative;isolation:isolate;padding:0;color:var(--ink)}
@@ -319,14 +336,6 @@ nav svg{width:18.5px;height:18.5px}
 #play .playGlyph,#play .pauseGlyph{position:absolute;display:grid;place-items:center;inset:0;will-change:transform,opacity}
 #play.rolling .playGlyph,#play:not(.rolling) .pauseGlyph{opacity:0}
 #play:hover,#play:active{background:none}
-#play:before{content:'';position:absolute;inset:0;border-radius:50%;background:currentColor;opacity:0;z-index:-1}
-#play.tapped:before{animation:playPulse .39s both}
-@keyframes playPulse{
- 0%{opacity:.03;transform:scale(.76)}
- 18%{opacity:.14;transform:scale(1.012)}
- 46%{opacity:.062;transform:scale(.99)}
- 100%{opacity:0;transform:scale(.97)}
-}
 #stop,#loop{min-width:37px;min-height:37px}
 #loop.on{border-radius:11px;min-height:34px}
 #stop svg{width:20px;height:20px}
@@ -403,7 +412,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #stop svg,#loop svg{width:18px;height:18px}
  #timeline{grid-area:1/2;height:39px}
  #timeline .time{font-size:11px;top:23px}
- .progressLine{height:5px}
+ .progressLine{--rail:5px}
  .monitor{grid-area:2/1/3/3;justify-self:start}
  #levels{grid-area:2/2;max-width:min(27vw,142px)}
  #levels span{font-size:10px}
@@ -467,9 +476,8 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 #seek::-webkit-slider-thumb{width:1px}
 #seek::-moz-range-thumb{width:1px}
 #glassPanel,dialog{--tint:calc(.49 + var(--regular-alpha,.31)*.5)}
-.dark #glassPanel,.dark dialog{--tint:calc(.65 + var(--regular-alpha,.31)*.35);--coat:linear-gradient(rgb(18 18 21 / var(--unlit)),rgb(18 18 21 / var(--unlit))),rgb(57 58 63 / var(--tint))}
-.dark aside:has(>.optical:not([hidden])){--muted:#d6d8df}
-.dark aside:has(>.optical:not([hidden])) :is(.value,#meta,#layout){color:#dbdde5}
+.dark #glassPanel,.dark dialog{--tint:calc(.65 + var(--regular-alpha,.31)*.35)}
+.dark :is(#inspector,#trackBody,#meterDesk):has(>.optical:not([hidden])){--muted:#d6d8df;--tint:calc(.2 + var(--regular-alpha)*.8)}
 @media(min-width:800px) and (max-width:959px){
  #showInspect{top:7px;bottom:auto;min-height:40px}
  #inspector,#panel{width:274px}
@@ -486,14 +494,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 /* The three separators and the controls next to them share an inset.
    Keep this clearance even if the centre of a window has to scroll. */
 #panel,#inspector{--inset:22px}
-#panel .bottomRow{
- margin:0 var(--inset);padding:13px 0 3px;min-height:54px;
- border-top:1px solid var(--line);flex:none
-}
-#panel #add2{margin-left:-7px;padding-inline:7px;gap:8px;min-height:37px}
-#panel .language{padding:1px var(--inset) 17px;min-height:51px;flex:none}
-#panel .language select{min-height:33px}
-#panel #tracks{padding-bottom:14px}
 #dragbar{padding:16px 16px 11px var(--inset);gap:5px;min-height:58px;flex:none}
 #dragbar>span{display:flex;align-items:center;justify-content:center;margin-right:12px;width:21px;height:24px;flex:none}
 #dragbar>span svg{width:21px;height:21px}
@@ -535,9 +535,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #panel{--inset:19px}
 }
 @media(pointer:coarse){
- #panel .bottomRow{padding-top:12px}
- #panel #add2{min-height:41px}
- #panel .language{min-height:55px}
+ #panel :is(.language,#add2),#panel #language{min-height:46px}
  #dragbar{min-height:61px}
  #editbar button{height:40px}
 }
@@ -644,3 +642,156 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  .actions #theme.pressing:before{transition-duration:.1s}
  body{transition:background-color .44s cubic-bezier(.35,0,.35,1),color .28s}
 }
+
+/* These bars have only the uniform app background behind them. A live
+   backdrop here would refilter the entire transport on every clock tick. */
+.bar :is(nav,.actions,#menu),footer.glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+#room .plainBelow{-webkit-backdrop-filter:none;backdrop-filter:none}
+#levels,#timeline{contain:layout}
+/* Independent hit targets and surfaces. Contact adds depth without moving
+   adjacent controls. The same plate lights under either transport mark. */
+button, .language, #content select, #content input[type=file]{transform-origin:50% 50%;-webkit-touch-callout:none;touch-action:none}
+button.held, .language.held, #content .held{z-index:12}
+button.held:not(#showInspect,#reset){position:relative}
+button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
+ background-color:#ffffffb5;
+ box-shadow:0 2px 9px #19243c17,inset 0 .7px 1.5px #ffffffe6
+}
+.dark button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
+ background-color:#646466e8;
+ box-shadow:0 2px 9px #06080a2b,inset 0 .8px 1px #ffffff73,inset 0 -.5px 1px #ffffff35
+}
+#loop svg path{transform-origin:12px 12px;transform-box:view-box}
+#loop.on,#loop{width:37px;min-height:37px;height:37px;position:relative}
+#loop.on{border-radius:11px}
+.transport{--target:44px}
+.transport :is(#stop,#play){
+ height:var(--target);width:var(--target);min-width:var(--target);min-height:var(--target);
+ padding:0;isolation:isolate;position:relative;color:var(--ink)
+}
+.transport :is(#stop,#play):is(:hover,:active,.pressing){background:transparent}
+.transport :is(#stop,#play)::before{
+ content:"";position:absolute;inset:auto;pointer-events:none;width:var(--target);height:var(--target);
+ border-radius:50%;opacity:0;z-index:-1;background:#fff
+}
+.transport :is(#stop,#play).tapped:before{animation:transportPulse .415s both}
+@keyframes transportPulse{
+ 0%{opacity:0;transform:scale(.75)}
+ 17%{opacity:.31;transform:scale(1.07)}
+ 40%{opacity:.16;transform:scale(.985)}
+ 100%{opacity:0;transform:scale(1)}
+}
+@media(max-width:799px){
+ .transport{--target:36px;gap:1px}
+ .transport :is(#stop,#play,#loop){min-width:35px;height:36px}
+}
+@media(prefers-reduced-motion:reduce){
+ .transport :is(#stop,#play).tapped:before{animation:none}
+}
+
+/* Clearances are applied to the whole three-piece sidebar. */
+[data-park]{display:none!important}
+#room>aside{min-width:0;min-height:0;max-width:100%;max-height:100%}
+#meterDesk{height:min(398px,100%)}
+#meterDesk .meterBody{flex:1;overflow:auto;min-height:0}
+#meterDesk .stripArea{min-height:100px}
+#meterDesk .readFoot{flex:none}
+#meterDesk .masterGain{flex:none}
+#panel .panelTitle,.meterNav{flex:none}
+#room .moving{will-change:left,top}
+#panel.moving{box-shadow:none}
+#panel.moving .grip:before{z-index:10}
+@media(max-width:620px){
+ #room #meterDesk{height:min(495px,96%)}
+ #room:has(#showInspect:not([hidden])) #hud{left:calc(50% - 68px)}
+ #room #showInspect{right:max(10px,calc(50% - 146px));top:auto;bottom:12px}
+}
+@media(max-height:600px){
+ #meterDesk .panelTitle{padding-block:4px}
+ #meterDesk .meterBody,#meterDesk .masterGain{padding-block:4px}
+ #meterDesk .readFoot{padding-bottom:2px}
+ #meterDesk .meterNav{flex:none}
+}
+@media(max-height:440px){
+ #meterDesk .panelTitle,#meterDesk .meterNav{flex:none}
+ #meterDesk .masterGain{display:flex;align-items:center;gap:10px}
+ #meterDesk .masterGain output{white-space:nowrap}
+ #meterDesk .masterGain .rangeUI{flex:1}
+ #meterDesk .readFoot{font-size:10px}
+}
+@media(max-width:620px){#meterDesk{height:min(495px,96%)}}
+.autoScroll{scrollbar-width:none!important}
+.autoScroll::-webkit-scrollbar{display:none;width:0;height:0}
+.indicator{position:absolute;right:0;width:12px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity .29s ease-out}
+.indicator i{display:block;border-radius:20px;background:currentColor;width:3px;margin:0 auto;pointer-events:auto;touch-action:none;cursor:grab}
+.indicator.lit{opacity:.38;transition-duration:.11s}
+.indicator:active i{cursor:grabbing}
+.indicator:hover{opacity:.6}
+/* Asymmetric half-second color change. The live appearance glyph gets
+   its own layer so the old icon never ghosts across the rotating core. */
+@keyframes newSurface{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-blending=scene] body,html[data-blending=scene] body *:not(#theme){transition:none!important}
+ html[data-blending=scene] #theme{view-transition-name:appearance-key}
+ html[data-blending=scene]::view-transition{pointer-events:none}
+ html[data-blending=scene]::view-transition-group(*){animation-duration:.485s;animation-timing-function:var(--theme-curve)}
+ html[data-blending=scene]::view-transition-old(root){animation:none;mix-blend-mode:normal;opacity:1}
+ html[data-blending=scene]::view-transition-new(root){mix-blend-mode:normal;animation:newSurface .485s var(--theme-curve) both}
+ html[data-blending=scene]::view-transition-old(appearance-key){opacity:0;animation:none}
+ html[data-blending=scene]::view-transition-new(appearance-key){animation:none;mix-blend-mode:normal}
+ html[data-blending=colors] body,html[data-blending=colors] body *:not(#theme,.oldCanvas){
+  transition-property:color,background-color,box-shadow,border-color,stroke,fill;
+  transition-timing-function:var(--theme-curve);transition-duration:.485s
+ }
+}
+#choices{
+ --radius:22px;--blur:calc(var(--regular-blur) + 8px);--tint:calc(.49 + var(--regular-alpha)*.5);
+ position:fixed;inset:auto;margin:0;padding:5px;overflow:hidden;color:var(--ink);font:inherit;
+ background:var(--coat);box-shadow:0 6px 30px #0c121f26,0 1px 4px #1011120a
+}
+#choices .choiceList{padding:2px;overflow:auto;overscroll-behavior:contain;min-width:0}
+#choices .choiceList button{
+ width:100%;min-height:39px;height:auto;padding:7px 12px 7px 31px;border-radius:15px;font-size:14px;
+ position:relative;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.3;
+ touch-action:pan-y
+}
+#choices button[aria-selected=true]{color:var(--a);background:#0086ff14;font-weight:600}
+#choices button[aria-selected=true]:before{
+ position:absolute;content:'';left:12px;width:10px;height:5px;
+ border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-2px)
+}
+#choices button:focus-visible{outline-offset:-3px}
+#choices small{display:block;position:relative;margin:6px 10px 2px;padding:7px 4px 3px;color:var(--muted);border-top:1px solid var(--line);font-size:12px}
+#panel #add2,#menu,#showInspect{background:var(--coat)}
+#panel #add2.held,#menu.held,#showInspect.held{--tint:.8}
+.language,#mode,select{touch-action:none}
+@media(prefers-reduced-transparency:reduce){
+ #choices,#panel #add2,#menu,#showInspect{background:#f5f5f7}
+ .dark :is(#choices,#panel #add2,#menu,#showInspect){background:#262628}
+}
+[data-covered]{visibility:hidden;pointer-events:none}
+#content{min-height:0;grid-auto-rows:max-content;align-content:start}
+#modal .panelTitle{min-width:0}
+#pair.autoScroll{overflow-y:auto;overflow-x:hidden}
+@media(max-width:730px) and (max-height:455px){
+ /* The short landscape layout keeps camera controls on the free side. */
+ #room:has(#panel:not([hidden])) :is(#tools,#layout,#hud){left:auto;right:10px;transform:none}
+ #room:has(#inspector:not([hidden])) :is(#tools,#layout,#hud){left:10px;right:auto;transform:none}
+ #room:has(#panel:not([hidden])) #showInspect{right:10px;left:auto;bottom:52px}
+ #room #panel,#room #inspector{width:max(216px,calc(100% - 305px));min-width:0;max-width:315px}
+ #room #panel .panelTitle{padding-block:5px}
+ #room #panel .language,#room #panel #language,#room #panel #add2{height:33px;min-height:33px}
+ #room #panel .track{padding-block:3px}
+}
+#masterOptions label{display:flex;flex-direction:column;justify-content:space-between;gap:2px}
+#masterOptions label select{margin-top:auto}
+#content{margin-bottom:9px;padding-bottom:14px}
+#tracks,#inside{margin-bottom:7px}
+.autoScroll:is(.underTop,.underBottom):not(#pair){
+ --up:0px;--down:0px;
+ -webkit-mask-image:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--down)),transparent);
+ mask-image:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--down)),transparent)
+}
+.autoScroll.underTop:is(#tracks,#inside,#content,.choiceList,.meterBody){--up:11px}
+.autoScroll.underBottom:is(#tracks,#inside,#content,.choiceList,.meterBody){--down:11px}
+.autoScroll.scrollable :is(.pick,button:not(.fold),select){touch-action:pan-y}
