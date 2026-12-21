@@ -1,14 +1,14 @@
-# Dolby Renderer by astravox · 1.6 provisional
+# Dolby Renderer by astravox · 1.7
 
 Proyecto web independiente de astravox, sin afiliación ni certificación de Dolby Laboratories.
 
 Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura 16 s. El primer lote WAV válido sustituye la demo. Las pistas nuevas se suman a la sesión. El audio se procesa en el dispositivo. No se incluyen los programas ni los algoritmos comerciales de Dolby o Apple.
 
-## Cabeza de escucha · 1.6 provisional
+## Cabeza de escucha · 1.7
 
-El visualizador usa una cabeza simétrica con cuello, sin visor ni pelo. El gris mate #B8B8B8 es una aproximación al material de las referencias iluminadas. No hay luces ni sombras grabadas en la malla. Para mostrar el relieve en pantalla se usan las normales y la concavidad de la superficie.
+La sala carga directamente el archivo `HEAD.glb` suministrado para esta versión. La escena activa del GLB utiliza una malla de 23 957 vértices y 47 362 triángulos. La luz acompaña a la cámara al girar la vista. La superficie proyectada determina las sombras de contacto y la ocultación de los elementos de la sala.
 
-El ZIP incluye el archivo editable de Blender con simetría X, el GLB de 5.000 vértices y 9.996 triángulos y una vista previa en la carpeta `modelo`. La página contiene la malla compacta en `head.js`. El modelo parte de la malla [hm08 de MakeHuman Community](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), publicada bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Los números de pista se desvanecen cuando se acercan a la cabeza desde arriba o abajo y recuperan su opacidad al salir. Los botones circulares y los grupos rectangulares comparten una misma medida vertical. El signo más abre el selector de archivos y el globo abre el selector de idioma del sistema. Las flechas hacia dentro y hacia fuera corresponden a Importar y Exportar.
 
 ## Gestos y apariencia
 
@@ -32,7 +32,7 @@ Descomprime el ZIP y ejecuta `python3 -m http.server 3000` en la carpeta que con
 - El botón de barra lateral muestra las pistas. El idioma se guarda localmente. «…» abre la sesión, la ayuda y la prueba de elevación. En teléfonos toca el icono del panel para elegir pista.
 - Toca una esfera o una pista. Arrastra el fondo para orbitar, usa la rueda o pellizca para acercar. Arrastra con Mayús para cambiar únicamente la elevación. La vista superior coloca el frente arriba y L a la izquierda. Desde la vista 3D inicial se ve al oyente de frente en espejo, con L a la izquierda de la pantalla. Al orbitar, L y R permanecen en el centro de cada pared. Los aros azules identifican los objetos seleccionados. La retícula, los bordes, las letras, las guías, los enlaces estéreo, los números y los aros se ocultan en las zonas donde pasan por detrás de la cabeza. Los números cambian de posición con una breve transición cuando se cruzan.
 - El cuadrado punteado activa la selección múltiple. El arrastre desplaza el grupo. Los campos numéricos y el radar aplican valores absolutos. M silencia, S activa solo y LFE envía una copia a −10 dB con paso bajo a 120 Hz en multicanal y en la cama ADM. Deshacer y rehacer incluyen la eliminación de pistas. Usa Ctrl o Cmd + Z y Mayús para rehacer.
-- Mueve los paneles desde la cabecera. Arrastra cualquiera de las cuatro esquinas para redimensionar. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Las marcas solo aparecen durante el gesto. Haz doble clic en la cabecera para restaurar posición y tamaño. El círculo dividido de la barra superior cambia el tema claro u oscuro y guarda la preferencia. El inspector y la barra lateral se alternan en pantallas estrechas.
+- Mueve la lista de pistas y el inspector desde la cabecera. Arrastra cualquiera de las cuatro esquinas para redimensionar. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Las marcas solo aparecen durante el gesto. Haz doble clic en la cabecera para restaurar posición y tamaño. El círculo dividido de la barra superior cambia el tema claro u oscuro y guarda la preferencia. El inspector y la barra lateral se alternan en pantallas estrechas.
 - Espacio controla la reproducción fuera de los campos y botones. La barra muestra el tiempo transcurrido y restante. Las pistas muestran máximos, mínimos y energía. El icono de auriculares carga referencias externas estéreo ya renderizadas. Para comparar usa el mismo punto de inicio.
 - Para guardar la sesión abre Exportar y guarda el JSON. Incluye valores de mezcla y parámetros de ADM. No contiene audio. Importa los mismos WAV y abre el JSON para restaurar. Las ediciones se pierden al recargar sin guardar.
 - Análisis estima el azimut, la apertura estéreo y la ganancia por mínimos cuadrados. Necesita una fuente y una referencia estéreo alineadas. El ejemplo incorporado recupera −42°. Dos canales no determinan altura, frente o fondo, reverberación ni movimiento.
@@ -47,7 +47,7 @@ Son preferibles WAV a 48 kHz y conservar la pestaña visible. El rendimiento dep
 
 Binaural usa las respuestas KEMAR con ecualización de campo difuso, fase mínima, retardo interaural y transiciones de 24 ms. La región por debajo de −40° se extrapola. La distancia horizontal de 0 a 20 m se representa en escala logarítmica. La atenuación es inversa a partir de 1 m. La elevación es independiente. Estéreo usa paneo de potencia constante. La reproducción virtual traduce cada altavoz a KEMAR. Las salidas discretas requieren suficientes canales físicos expuestos por el navegador.
 
-Pulsa el indicador de salida inferior para abrir Sonoridad. Los botones cambian también la escucha y reinician la medición. En modo virtual se mide el bus multicanal antes de KEMAR y con la ganancia máster. En binaural se mide la salida estéreo filtrada. Las barras del transporte muestran los dos primeros canales de salida. Las barras S y M usan la escala de −60 a 0. Los medidores de canal muestran pico de muestra.
+Pulsa el indicador de salida inferior para abrir Sonoridad. El panel se superpone al inspector, anclado a la zona de monitoreo. Desplaza su sección central para ver todas las mediciones. Los botones cambian también la escucha y reinician la medición. En modo virtual se mide el bus multicanal antes de KEMAR y con la ganancia máster. En binaural se mide la salida estéreo filtrada. Las barras del transporte muestran los dos primeros canales de salida. Las barras S y M usan la escala de −60 a 0. Los medidores de canal muestran pico de muestra.
 
 - Ponderación K y ventanas solapadas de 400 ms y 3 s. Integrada con umbral absoluto de −70 LUFS y relativo de −10 LU. LRA con umbral relativo de −20 LU y percentiles 10/95. Pico real estimado por interpolación FIR 4×. La primera medición completa de LRA requiere al menos dos ventanas de corto plazo válidas.
 - La detección de voz usa WebRTC VAD a 48 kHz en tramas de 10 ms y calcula una estimación de sonoridad sobre ventanas con mayoría de voz. Puede confundir música con conversación. No equivale a Dolby Dialogue Intelligence. Para medir un programa reinicia el medidor y reproduce una sola vez de principio a fin. Los saltos y bucles acumulan lo reproducido.
@@ -62,7 +62,7 @@ Las exportaciones son PCM de 24 bits, sin normalización, limitador ni dither. R
 3. **ADM · BWF / BW64**. Intercambio polar para EBU, sin cama, dbmd ni LFE separado, hasta 144 emisores. Distancia unitaria con atenuación impresa y azimut positivo hacia la izquierda. El EBU ADM Renderer 2.1.0 rechaza las referencias simultáneas a canal y paquete del perfil con cama. Para esa herramienta elige esta variante.
 4. **Binaural, estéreo y PCM** generan mezclas de canales convencionales. Ningún modo codifica JOC, TrueHD, AC-4, MP4 ni DAMF.
 
-PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. La revisión 1.5 se centró en el diseño. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
+PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. La revisión 1.7 se centró en el diseño. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
 
 ## Diseño y atribuciones
 

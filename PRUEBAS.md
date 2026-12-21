@@ -1,8 +1,11 @@
 # Historial de verificación de Dolby Renderer by astravox
 
-## Versión 1.6 provisional
+## Versión 1.7 · Revisión visual
 
-Se revisaron la simetría de la cabeza, la continuidad de la malla y su integración visual en la sala. Se omitieron las pruebas de importación, exportación, audio, metadatos y carga.
+- Se verificó la identidad del archivo HEAD.glb y se revisó su iluminación desde el frente, el lateral y vistas inclinadas.
+- Se comprobó el fundido del número al aproximar un objeto de la demo desde arriba y desde abajo.
+- En Chromium y WebKit se revisaron las dimensiones compartidas de los botones, el acceso al selector nativo de idioma y la posición fija del panel Sonoridad. El arrastre desde el título y las esquinas dejó intactos el panel y el inspector.
+- Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. Las comprobaciones históricas que siguen pertenecen a las versiones indicadas.
 
 ## Versión 1.4.1 · Revisión de interfaz
 

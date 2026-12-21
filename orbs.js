@@ -42,6 +42,57 @@ const selectionRings=(()=>{
  }
  function tone(b,t){return Motion.lerp(b.from,b.to,Motion.tone(t-b.tintAt))}
  const displacement=(b,t)=>Motion.shift(b.dx,b.dy,t-b.moveAt);
+ // Use the projected listener alone here. The shared Z field already
+ // contains the object itself. A 3D clearance check also works in plan view
+ // where a source can cross the head without moving on the screen at all.
+ function visibility(q,x,y){
+  const z=q.depth,k=q.k,band=clamp(k*.19,7,15),r=q.radius;
+  let gap=band;
+  function probe(X,Y,A,B,circle){
+   const dx=X-headLayer.left,dy=Y-headLayer.top;
+   if(dx<-A-gap||dy<-B-gap||dx>headLayer.extent+A+gap||dy>headLayer.extent+B+gap)return;
+   const u=A+gap,v=B+gap;
+   for(let i=-v;i<=v&&gap>0;i+=2)for(let j=-u;j<=u;j+=2){
+    const h=listenerDepth(X+j,Y+i);if(h===-Infinity)continue;
+    const dz=Math.max(0,z-h)*k;
+    const d=circle?Math.sqrt(i*i+j*j+dz*dz)-r:
+     Math.hypot(Math.max(0,Math.abs(j)-A),Math.max(0,Math.abs(i)-B),dz);
+    if(d<gap)gap=d;
+    if(gap<=0)break
+   }
+  }
+  if(!headLayer.n)return 1;
+  probe(q.x,q.y,r,r,true);
+  if(gap>0)probe(x,y,15,10,false);
+  return Motion.smooth(gap/band)
+ }
+ // Draw the glass and number together before fading them. Otherwise the
+ // refractive passes would each accumulate a separate partial opacity.
+ const fadeTile=document.createElement('canvas'),layer=fadeTile.getContext('2d');
+ fadeTile.width=112;fadeTile.height=92;
+ function paint(b,x,y,color,alpha){
+  if(alpha>=1){badge(c,x,y,b.label,color,b.compact);return}
+  layer.setTransform(2,0,0,2,56-x*2,46-y*2);
+  layer.clearRect(x-28,y-23,56,46);badge(layer,x,y,b.label,color,b.compact);
+  c.globalAlpha=alpha;c.drawImage(fadeTile,x-28,y-23,56,46)
+ }
+ function fade(b,to,now){
+  if(reduced.matches||b.alpha===undefined){b.alpha=b.goal=to;b.fadeAt=-Infinity}
+  if(b.alpha!==b.goal){
+   const progress=(now-b.fadeAt)/b.duration;
+   b.alpha=progress>=1?b.goal:Motion.lerp(b.startAlpha,b.goal,Motion.smooth(progress))
+  }
+  if(b.goal!==to){
+   // Successive pointer moves may change the target on every frame.
+   // Keep the same clock while an approach is in progress.
+   if(b.alpha===b.goal||(b.goal-b.alpha)*(to-b.alpha)<=0){
+    b.startAlpha=b.alpha;b.fadeAt=now;
+    b.duration=to<b.alpha?T.occlude:T.emerge
+   }
+   b.goal=to
+  }
+  return b.alpha
+ }
  function bind(target,t){
   const {s,active,slot,side,q,x,y}=target;
   let b=states.get(s);
@@ -57,6 +108,7 @@ const selectionRings=(()=>{
     b.moveAt=t
    }
   }
+  b.lost=false;
   return Object.assign(b,target)
  }
  function tick(now){
@@ -73,12 +125,15 @@ const selectionRings=(()=>{
   for(const b of tags){
    const u=displacement(b,now),x=b.x+u.x,y=b.y+u.y;
    const ms=elapsed(b.s,now),scale=Motion.pulseScale(ms),color=tone(b,now);
-   if(u.moving||ms<T.pulse||color!==b.to&&!reduced.matches)moving=true;
+   const goal=b.lost?0:visibility(b.q,x,y);
+   const alpha=fade(b,goal,now);
+   if(u.moving||ms<T.pulse||color!==b.to&&!reduced.matches||alpha!==goal)moving=true;
+   if(!alpha)continue;
    c.save();
    const clip=Depth.mask(Depth.rect({x,y},30,24),b.q.depth);
    Depth.apply(c,clip);
    c.translate(x,y);c.scale(scale*u.sx,scale*u.sy);c.translate(-x,-y);
-   badge(c,x,y,b.label,color,b.compact);
+   paint(b,x,y,color,alpha);
    c.restore()
   }
   if(moving)frame=requestAnimationFrame(tick);
@@ -91,14 +146,21 @@ const selectionRings=(()=>{
   for(const s of starts.keys())if(!selected.has(s))starts.delete(s);
   for(const s of selected)if(!starts.has(s))starts.set(s,{start:now,peaked:false});
   const visible=new Set(targets.map(b=>b.s));
-  for(const s of states.keys())if(!visible.has(s))states.delete(s);
+  const tails=[];
+  for(const [s,b] of states)if(!visible.has(s)){
+   if(!stems.includes(s)){states.delete(s);continue}
+   // A very fast drag can cross the entire silhouette between two frames.
+   // Finish fading the last visible badge instead of dropping its state.
+   b.lost=true;
+   if(b.alpha>0)tails.push(b)
+  }
   [,w,h]=sizeCanvas(canvas);rings=[];
   for(const q of objects){
    if(!selected.has(q.s))continue;
    const mesh=Depth.shell(q,objects);
    if(mesh)rings.push(mesh)
   }
-  tags=targets.map(target=>bind(target,now));
+  tags=targets.map(target=>bind(target,now)).concat(tails);
   tick(now)
  }
  return {update,repeat:s=>starts.set(s,{start:performance.now(),peaked:false})}

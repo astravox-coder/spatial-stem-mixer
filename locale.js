@@ -5,6 +5,7 @@ for(const row of `Modo oscuro|Dark mode|Modo escuro
 Compuerta por nivel|Level gated|Gate por nível
 VAD de WebRTC. Puede confundir música con voz.|WebRTC VAD can mistake music for speech.|O VAD WebRTC pode confundir música com voz.
 No se pudo exportar.|Export failed.|Falha ao exportar.
+No se pudo cargar HEAD.glb. Abre la página desde un servidor web.|Could not load HEAD.glb. Open the page from a web server.|Não foi possível carregar HEAD.glb. Abra a página em um servidor web.
 No se pudo cargar KEMAR.|Could not load KEMAR.|Não foi possível carregar KEMAR.
 No se pudo abrir el banco KEMAR. Recarga con conexión.|Could not load the KEMAR bank. Reload while online.|Não foi possível abrir o banco KEMAR. Recarregue com conexão.
 Carga primero la referencia.|Load a reference first.|Carregue a referência primeiro.

@@ -155,9 +155,9 @@ function alignTab(){
 new ResizeObserver(alignTab).observe(segmentBar);
 new MutationObserver(alignTab).observe(segmentBar,{attributes:true,attributeFilter:['class'],subtree:true});
 alignTab();
-for(const el of document.querySelectorAll('#panel,#inspector,#meterDesk')){
+for(const el of document.querySelectorAll('#panel,#inspector')){
  el.addEventListener('pointerdown',()=>{
-  for(const item of document.querySelectorAll('aside'))item.style.zIndex=item===el?7:3
+  for(const item of document.querySelectorAll('#panel,#inspector'))item.style.zIndex=item===el?7:3
  })
 }
 

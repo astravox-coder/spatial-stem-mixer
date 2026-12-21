@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e1e5e9">
-<title>Dolby Renderer by astravox · 1.6 provisional</title>
+<title>Dolby Renderer by astravox · 1.7</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="HEAD.glb" as="fetch" crossorigin>
 </head>
 <body>
 
 <header class="bar">
-<div class="workspaceTitle"><button id="menu" aria-controls="panel" aria-expanded="true" title="Mostrar u ocultar pistas" data-i="menu"></button><div class="brand" translate="no">Dolby Renderer <small>by astravox</small></div></div>
+<div class="workspaceTitle"><button id="menu" class="circleKey" aria-controls="panel" aria-expanded="true" title="Mostrar u ocultar pistas" data-i="menu"></button><div class="brand" translate="no">Dolby Renderer <small>by astravox</small></div></div>
 <nav><button id="roomTab" class="active" data-i="spatial">Sala 3D</button><button id="pairTab" data-i="compare">Análisis</button></nav>
-<div class="actions"><button id="theme" data-i="theme" title="Modo oscuro" aria-pressed="false"></button>
+<div class="rightKeys"><div class="actions"><button id="theme" data-i="theme" title="Modo oscuro" aria-pressed="false"></button>
 <button id="glassButton" data-i="glass" title="Liquid Glass" aria-expanded="false" aria-controls="glassPanel"></button>
 <button id="help" data-i="help" title="Guía del mezclador"></button>
-<button id="add" data-i="importFile">Importar</button><input id="files" type="file" accept=".wav,.wave,audio/wav,audio/x-wav" multiple hidden>
-<button class="primary" id="export" data-i="out">Exportar</button>
+</div>
+<button id="add" class="glass circleKey" data-i="importFile" title="Importar"></button><input id="files" type="file" accept=".wav,.wave,audio/wav,audio/x-wav" multiple hidden>
+<button class="glass circleKey" id="export" data-i="out" title="Exportar"></button>
 </div>
 <section id="glassPanel" class="glass" aria-label="Liquid Glass" hidden>
  <div class="glassHeading"><strong>Liquid Glass</strong><button id="glassReset" title="Restablecer transparencia" data-i="reset"></button></div>
@@ -45,8 +47,10 @@
 <div class="panelTitle"><strong><span>Pistas</span> <small id="count"></small></strong><button id="undo" title="Deshacer edición" data-i="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled></button><button id="redo" title="Rehacer edición" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" data-i="redo" disabled></button><button id="session" title="Sesión" data-i="dots"></button></div>
 <div id="tracks"></div>
 </div>
-<button id="add2" class="glass" data-i="plus">Añadir pistas</button>
-<label class="glass language"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language" aria-label="Idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></label><div class="grip"></div></aside>
+<div class="trackKeys">
+<button id="add2" class="glass circleKey" data-i="addTrack" title="Añadir pistas"></button>
+<label class="glass circleKey language" title="Idioma" data-i="globe"><select id="language" aria-label="Idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></label>
+</div><div class="grip"></div></aside>
 <aside id="inspector" class="glass">
 <div id="dragbar"><div class="windowKeys"><button id="close" title="Ocultar inspector" data-i="x"></button><button id="collapse" aria-controls="inside" aria-expanded="true" title="Plegar inspector" data-i="minus"></button></div><span data-i="sliders"></span><strong id="obj"></strong></div>
 <div id="inside">
@@ -56,16 +60,7 @@
 <button id="metadata" data-i="meta">Metadatos ADM</button><div id="editbar"><button title="Silenciar" id="mute">M</button><button title="Solo" id="solo">S</button><button id="lfe" title="Envío LFE a −10 dB para formatos multicanal">LFE</button><button id="remove" title="Eliminar selección" data-i="trash"></button></div>
 </div>
 <div class="grip"></div></aside>
-<aside id="meterDesk" class="glass" hidden>
-<div class="panelTitle"><strong>Sonoridad</strong><button id="meterReset" data-i="reset" title="Reiniciar medición"></button><button id="meterPause" data-i="pause" title="Pausar medición"></button><button id="meterClose" data-i="x" title="Cerrar"></button></div>
-<div class="meterNav"><button data-listen="v7.1.4">7.1.4</button><button data-listen="st">Estéreo</button><button data-listen="bin">Binaural</button></div>
-<div class="meterBody"><div class="stripArea"><div class="scale"><span>0</span><span>−15</span><span>−30</span><span>−45</span><span>−60</span></div><div id="strips"></div><div class="smeters"><div><span><i id="sBar"></i></span><small>S</small></div><div><span><i id="mBar"></i></span><small>M</small></div></div></div>
-<section id="readout"><div><b id="lu-s">—</b><span>Corto plazo</span> · LUFS</div><div><b id="lu-m">—</b><span>Momentánea</span> · LUFS</div>
-<div><b id="lu-i">—</b><span title="Compuerta por nivel">Integrada</span> · LUFS</div><div><b id="lu-lra">—</b>LRA · LU</div>
-<div><b id="lu-dialogue">—</b><span title="VAD de WebRTC. Puede confundir música con voz.">Voz estimada</span> · LUFS</div><div><b id="lu-tp">—</b><span>Pico real</span> · dBTP</div></section></div>
-<div class="readFoot"><span id="meterMode"></span><span id="meterTime"></span><span>VAD <span id="lu-percent"></span></span></div>
-<label class="masterGain">Máster <output id="gainVal"></output><input id="gain" type="range" min="-48" max="6" step=".1" value="-3"></label>
-<div class="grip"></div></aside>
+
 <button class="glass" id="showInspect"  hidden data-i="sliders">Inspector</button>
 <div hidden id="tip">Arrastra para orbitar <b>·</b> Toca una esfera para editar</div>
 </main>
@@ -92,8 +87,18 @@
  <input id="seek" type="range" aria-label="Posición de reproducción" min="0" max="1" step=".000001" value="0">
 </div>
 <div class="monitor"><button data-i="phones" id="refs" title="Cargar referencias Dolby y Apple"></button><div><label for="mode">MONITOREO</label><select id="mode" aria-label="Monitoreo"></select></div></div>
-<button id="levels" title="Medidores y nivel de salida"><canvas id="vu"></canvas><span id="peak">−∞ dB</span></button>
+<button id="levels" aria-expanded="false" aria-controls="meterDesk" title="Medidores y nivel de salida"><canvas id="vu"></canvas><span id="peak">−∞ dB</span></button>
 </footer>
+<aside id="meterDesk" class="glass" aria-labelledby="meterTitle" hidden>
+<div class="panelTitle"><strong id="meterTitle">Sonoridad</strong><button id="meterReset" data-i="reset" title="Reiniciar medición"></button><button id="meterPause" data-i="pause" title="Pausar medición"></button><button id="meterClose" data-i="x" title="Cerrar"></button></div>
+<div class="meterNav"><button data-listen="v7.1.4">7.1.4</button><button data-listen="st">Estéreo</button><button data-listen="bin">Binaural</button></div>
+<div class="meterBody"><div class="stripArea"><div class="scale"><span>0</span><span>−15</span><span>−30</span><span>−45</span><span>−60</span></div><div id="strips"></div><div class="smeters"><div><span><i id="sBar"></i></span><small>S</small></div><div><span><i id="mBar"></i></span><small>M</small></div></div></div>
+<section id="readout"><div><b id="lu-s">—</b><span>Corto plazo</span> · LUFS</div><div><b id="lu-m">—</b><span>Momentánea</span> · LUFS</div>
+<div><b id="lu-i">—</b><span title="Compuerta por nivel">Integrada</span> · LUFS</div><div><b id="lu-lra">—</b>LRA · LU</div>
+<div><b id="lu-dialogue">—</b><span title="VAD de WebRTC. Puede confundir música con voz.">Voz estimada</span> · LUFS</div><div><b id="lu-tp">—</b><span>Pico real</span> · dBTP</div></section></div>
+<div class="readFoot"><span id="meterMode"></span><span id="meterTime"></span><span>VAD <span id="lu-percent"></span></span></div>
+<label class="masterGain">Máster <output id="gainVal"></output><input id="gain" type="range" min="-48" max="6" step=".1" value="-3"></label>
+</aside>
 <dialog id="modal" aria-labelledby="title" aria-modal="true"><div class="panelTitle"><strong id="title"></strong><button data-i="x" id="dismiss" title="Cerrar"></button></div><div id="content"></div></dialog>
 <div id="toast" hidden role="status"></div>
 <script src="motion.js"></script><script src="envelope.js"></script><script src="paging.js"></script><script src="engine.js"></script><script src="batch.js"></script><script src="depth.js"></script><script src="orbs.js"></script><script src="scene.js"></script><script src="head.js"></script><script src="adm.js"></script><script src="output.js"></script><script src="icons.js"></script><script src="mixer.js"></script><script src="locale.js"></script><script src="pairs.js"></script>

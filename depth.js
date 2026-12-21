@@ -27,7 +27,7 @@ const Depth=(()=>{
   if(pool.length>512)pool.length=512;
   k=ctx.getTransform().a;width=ctx.canvas.width;height=ctx.canvas.height;
   stride=Math.ceil(width/B);
-  const {left,top,extent,factor,n,depths}=bust;
+  const {left,top,extent,factor,n,depths}=headLayer;
   const [x0,y0,x1,y1]=bounds(left,top,left+extent,top+extent);
   const step=factor/k;
   for(let y=y0;y<y1;y++){

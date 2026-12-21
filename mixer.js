@@ -53,7 +53,7 @@ function groupInput(control){
 }
 $('multi').onclick=()=>{multi=!multi;pressed($('multi'),multi);if(!multi&&current())selected=new Set([current()]);refresh();toast(multi?'Selección múltiple activa · toca para añadir o quitar':'Selección individual')};
 $('menu').onclick=()=>{if($('room').hidden)page(false);
- if($('panel').hasAttribute('data-park')){$('meterDesk').hidden=true;$('panel').hidden=false}
+ if($('panel').hasAttribute('data-park'))$('panel').hidden=false;
  else $('panel').hidden=!$('panel').hidden;if(!$('panel').hidden&&innerWidth<960&&current())hideInspector();draw();drawWaves()};
 $('close').onclick=hideInspector;
 function hideInspector(){$('inspector').hidden=true;$('showInspect').hidden=!current()}
@@ -422,7 +422,7 @@ $('session').onclick=()=>{
  $('elevationTest').onclick=()=>{testHeight()};
  $('guide').onclick=()=>{$('help').click()}
 };
-$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.6 provisional','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
+$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.7','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
 function demo(){
  halt();if(typeof resetMeter==='function'&&window.meterReady){resetMeter();monitorNames=['L','R'];meterChannels()}mode='bin';populateModes();isDemo=true;masterDb=-3;historyStack=[];redoStack=[];
  const rate=48000,duration=16,len=rate*duration;

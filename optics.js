@@ -106,7 +106,7 @@ const Optics=(()=>{
  // image while an overlay is open. The playback bar stays independent.
  let pane,under,underKey='',texKey='';
  function projectPanel(){
-  const el=$('modal').open?$('modal'):$('glassPanel');
+  const el=$('modal').open?$('modal'):!$('glassPanel').hidden?$('glassPanel'):$('meterDesk');
   const floor=$('room').hidden?$('pair'):$('room');
   if(reduced.matches||el.hidden||!el.offsetWidth||floor!==under||el.hasAttribute('data-leaving')){
    under?.removeAttribute('data-under-glass');under=null;underKey='';
@@ -274,21 +274,21 @@ const Optics=(()=>{
   schedule();draw()
  }
  function init(){
-  for(const el of document.querySelectorAll('#hud,#tools,#trackBody,#add2,.language,#inspector,#meterDesk,#showInspect')){
+  for(const el of document.querySelectorAll('#hud,#tools,#trackBody,#add2,.language,#inspector,#showInspect')){
    const c=document.createElement('canvas');
    el.classList.add('opticalSurface');c.className='optical';c.setAttribute('aria-hidden','true');c.hidden=true;el.append(c);
    const ctx=c.getContext('2d');
-   const L={el,c,ctx,large:el.matches('#trackBody,#inspector,#meterDesk')};layers.push(L);
+   const L={el,c,ctx,large:el.matches('#trackBody,#inspector')};layers.push(L);
    if(needsComposite)addComposite(L);
    new ResizeObserver(()=>schedule()).observe(el)
   }
   if(needsComposite){
    const observe=new ResizeObserver(()=>schedule()),watch=new MutationObserver(()=>schedule());
-   for(const el of [$('glassPanel'),$('modal')]){
+   for(const el of [$('glassPanel'),$('meterDesk'),$('modal')]){
     observe.observe(el);
     watch.observe(el,{attributes:true,attributeFilter:['hidden','open','data-leaving']})
    }
-  }else if(window.chrome)for(const el of document.querySelectorAll('#glassPanel,dialog')){
+  }else if(window.chrome)for(const el of document.querySelectorAll('#glassPanel,#meterDesk,dialog')){
    // A backdrop filter on the parent would isolate its own frost layer.
    const underlay=document.createElement('div');
    underlay.className='htmlLens';underlay.setAttribute('aria-hidden','true');el.append(underlay);

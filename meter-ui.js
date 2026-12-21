@@ -44,7 +44,14 @@ $('levels').onclick=()=>{
  monitorNames=layouts[mode.slice(1)]||['L','R'];meterChannels();paintReadout();
  $('gain').value=masterDb;$('gain').oninput()
 };
-$('meterClose').onclick=()=>desk.hidden=true;
+$('meterClose').onclick=()=>{
+ desk.hidden=true;
+ if(desk.contains(document.activeElement))$('levels').focus({preventScroll:true})
+};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!desk.hidden&&!$('modal').open&&$('glassPanel').hidden&&
+    !e.target.closest('select')&&!e.defaultPrevented)$('meterClose').click()
+});
 groupInput($('gain'));
 $('gain').oninput=()=>{
  const control=$('gain');masterDb=+control.value;control.style.setProperty('--v',(masterDb+48)/54*100+'%');

@@ -4,6 +4,7 @@
 const Windows=(()=>{
  const room=$('room'),panel=$('panel'),inspector=$('inspector'),desk=$('meterDesk'),modal=$('modal');
  const sidebar=[panel,inspector],panes=[...sidebar,desk];
+ const player=document.querySelector('footer'),monitor=player.querySelector('.monitor');
  const fixed=[$('tools'),$('layout'),$('hud'),$('showInspect')];
  const saved=new Map(),entrances=new Map(),visible=new Set(),scrollbars=[];
  const gap=12;
@@ -19,8 +20,8 @@ const Windows=(()=>{
  function pad(b,d=gap){return rect(b.x-d,b.y-d,b.w+2*d,b.h+2*d)}
  function locks(){return fixed.filter(p=>p.offsetWidth&&!p.hasAttribute('data-park')).map(p=>pad(inRoom(p)))}
  function minimum(p,w,h){
-  const mw=p===panel?211:p===desk?271:p===modal?252:218;
-  const mh=p===panel?(innerHeight>600?225:181):p===desk?256:p===modal?165:p.classList.contains('mini')?48:148;
+  const mw=p===panel?211:p===modal?252:218;
+  const mh=p===panel?(innerHeight>600?225:181):p===modal?165:p.classList.contains('mini')?48:148;
   return [Math.min(w,mw),Math.min(h,mh)]
  }
  function write(p,B){
@@ -67,7 +68,7 @@ const Windows=(()=>{
   const want=old?rect(old.x,old.y,old.w,p.classList.contains('mini')?natural.h:old.h):natural;
   if(!want.w||!want.h)return false;
   const [w,h]=minimum(p,want.w,want.h);
-  const B=fit(want,blocks,W,H,[Math.min(W,w),Math.min(H,h)],p===inspector?'right':p===desk?'center':'left');
+  const B=fit(want,blocks,W,H,[Math.min(W,w),Math.min(H,h)],p===inspector?'right':'left');
   if(!B)return false;
   write(p,B);
   const occupied=box(p);
@@ -84,7 +85,7 @@ const Windows=(()=>{
   const W=room.clientWidth,H=room.clientHeight;
   if(W&&H){
    for(const p of fixed)unpark(p);
-   for(const p of panes)if(!exits.has(p)){unpark(p);clear(p)}
+   for(const p of sidebar)if(!exits.has(p)){unpark(p);clear(p)}
    let blocks=locks();
    for(const p of sidebar)if(!p.hidden){
     let ok=place(p,blocks,W,H);
@@ -100,20 +101,11 @@ const Windows=(()=>{
     }
     if(!ok){park(p===panel?inspector:panel);clear(p);blocks=locks();place(p,blocks,W,H)}
    }
-   if(!desk.hidden&&!place(desk,blocks,W,H)){
-    // A compact screen has one foreground editing window. Parking only
-    // affects visibility. Selection, scroll position and geometry survive.
-    for(const p of sidebar)park(p);
-    clear(desk);blocks=locks();
-    if(!place(desk,blocks,W,H)){
-     for(const f of fixed)park(f);
-     clear(desk);blocks=[];place(desk,blocks,W,H)
-    }
-   }
    $('menu').setAttribute('aria-expanded',String(!panel.hidden&&!!panel.offsetWidth));
    if(!glassPanel.hidden)positionPopover();
    drawWaves();draw();Optics.schedule()
   }
+  positionMeter();
   if(modal.open)placeDialog();
   for(const el of [...panes,modal,$('showInspect'),$('results'),$('pair')]){
    const now=!el.hidden&&!!el.offsetWidth&&!exits.has(el);
@@ -128,6 +120,21 @@ const Windows=(()=>{
   if(!frame)frame=requestAnimationFrame(arrange)
  }
  // Overlays own the top layer. Their only boundary is the viewport.
+ // The meter spans the monitor strip, including the player's outer
+ // padding. A change in the selected output or safe area can move either
+ // boundary. Read the layout box, never a pressed key's scaled bounds.
+ function positionMeter(){
+  if(desk.hidden)return;
+  const bar=player.getBoundingClientRect(),group=monitor.getBoundingClientRect();
+  const stacked=getComputedStyle(player).display==='grid';
+  const start=stacked?bar.left:group.width?group.left:bar.right-320;
+  const w=Math.min(bar.width,Math.max(244,bar.right-start));
+  const gap=13,available=Math.max(0,bar.top-gap-8);
+  Object.assign(desk.style,{
+   right:(innerWidth-bar.right)+'px',bottom:(innerHeight-bar.top+gap)+'px',
+   width:w+'px',height:Math.min(413,available)+'px'
+  })
+ }
  function positionPopover(){
   const btn=glassButton.getBoundingClientRect(),bar=glassButton.closest('header').getBoundingClientRect();
   const w=glassPanel.offsetWidth,h=glassPanel.offsetHeight;
@@ -252,7 +259,7 @@ const Windows=(()=>{
   const {x,y,w,h,r,b}=base;
   const W=dialog?innerWidth:room.clientWidth,H=dialog?innerHeight:room.clientHeight;
   const [minW,minH]=minimum(p,w,h);
-  const blocks=dialog?[]:locks().concat(panes.filter(q=>q!==p&&q.offsetWidth).map(q=>pad(box(q))));
+  const blocks=dialog?[]:locks().concat(sidebar.filter(q=>q!==p&&q.offsetWidth).map(q=>pad(box(q))));
   if(e.shiftKey)edge='move';
   let started=false,prev=base;
   const pressedAt=e.timeStamp;
@@ -447,7 +454,9 @@ const Windows=(()=>{
  }
  function flash(p,opening=false){for(const bar of scrollbars)if(bar.owner===p)bar.show(opening)}
  function init(){
-  for(const p of [...panes,modal])install(p);
+  for(const p of [...sidebar,modal])install(p);
+  const pin=new ResizeObserver(positionMeter);
+  for(const el of [player,monitor,$('levels')])pin.observe(el);
   attachScroll($('inside'),inspector,inspector);
   attachScroll($('tracks'),$('trackBody'),panel);
   attachScroll($('content'),modal,modal);
@@ -464,12 +473,19 @@ const Windows=(()=>{
       else if(!modal.open)visible.delete(modal);
       continue
      }
+     if(m.target===desk){
+      $('levels').setAttribute('aria-expanded',String(!desk.hidden));
+      if(desk.hidden){visible.delete(desk);hide(desk)}
+      else{interrupt(desk);positionMeter();visible.add(desk);reveal(desk)}
+      Optics.schedule();
+      continue
+     }
      changed=true;
      if(panes.includes(m.target)){
       if(m.target.hidden&&visible.has(m.target))hide(m.target);
       else if(!m.target.hidden)interrupt(m.target)
      }
-     if(!m.target.hidden&&m.target!==desk&&sidebar.includes(m.target)&&m.target.hasAttribute('data-park'))desk.hidden=true
+
     }
    }
    if(changed)arrange()

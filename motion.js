@@ -4,7 +4,7 @@ const Motion=(()=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const timings=Object.freeze({
   pulse:280,contact:415,returnKey:695,returnHold:392,swap:530,finish:33,
-  tint:245,theme:485,open:410,close:110,shift:224,
+  tint:245,theme:485,open:410,close:110,shift:224,occlude:95,emerge:130,
   scrollReturn:410,scrollDelay:410,scrollFade:440,scrollStay:960,scrollOut:290
  });
  // Resistencia a la tracción. A common continuous spring law with

@@ -1,4 +1,4 @@
-# Dolby Renderer by astravox · Recursos de interfaz 1.6 provisional
+# Dolby Renderer by astravox · Recursos de interfaz 1.7
 
 Puedes usar los nombres en negrita para pedir un cambio. Por ejemplo, «aplica Rebote 7 % y Fundido de color al icono de monitorización» o «acorta el Cierre al origen».
 
@@ -9,7 +9,10 @@ Puedes usar los nombres en negrita para pedir un cambio. Por ejemplo, «aplica R
 | **Óptica de borde** | `Optics.profile.width`, `Optics.band`, `Optics.edge`, `Optics.power`, `--lip-width` | 10,9 px CSS como máximo, con ajuste proporcional en formas pequeñas. El reflejo especular usa `--gleam` y `--glint`. La lente del deslizador usa `Optics.ray`. |
 | **Puente de coalescencia** | `Optics.bridge`, `Optics.profile.reach` y `Optics.profile.outer` | El borde toma muestras de ambos lados del contorno. El reflejo comprimido se estrecha, se une a la imagen y se ensancha al avanzar. Se aplica al fondo real de la sala, también en las esquinas. |
 | **Efecto frosted** | `Optics.frosted`, `--blur`, `--tint`, `--coat`, `--film` y `--film-cover` | El tinte y el desenfoque actúan sobre la óptica. Con el ajuste al 0 %, los controles pequeños tienen 0 px de desenfoque y aproximadamente 2 % de tinte. En los paneles grandes de la sala, el velo interior de 1,15 px comienza después de la franja óptica y entra gradualmente durante 10 px. |
-| **Altura de botón rectangular flotante** | `--altura-boton-rectangular-flotante` en `style.css` | 46 px de forma habitual, 38 px en pantallas bajas y 35 px en horizontal compacto. Pistas, idioma, navegación, acciones, vistas y zoom comparten este tamaño. |
+| **Diámetro de botón flotante** | `--diametro-boton-flotante` en `style.css` | 44 px en el diseño habitual. Se adapta a 39 o 36 px en pantallas estrechas y a 38 o 35 px en las de poca altura. |
+| **Altura de botón rectangular flotante** | `--altura-boton-rectangular-flotante` | Toma el valor del diámetro de botón flotante. Navegación, ajustes, vistas y zoom se alinean con los círculos. |
+| **Fundido por proximidad** | `Motion.timings.occlude` y `Motion.timings.emerge` | Las etiquetas consultan la profundidad de la cabeza. La salida dura 95 ms y la entrada, 130 ms. |
+| **Anclaje de sonoridad** | `positionMeter` en `windows.js` | Alineación con monitoreo, a 13 px de la barra inferior. En el diseño de dos filas ocupa el ancho del reproductor. |
 | **Margen inferior flotante** | `--margen-inferior-flotante` | Alinea idioma y zoom respecto del transporte en la disposición de escritorio. Se ajusta al espacio disponible. |
 | **Profundidad de la sala** | `Depth.shell`, `Depth.drawShell`, `Depth.wire` y `Depth.trim` | El aro es una franja esférica. Cada punto consulta la profundidad de los sólidos y de las líneas visibles. Se reserva la silueta de las demás esferas. La unión estéreo y la guía vertical se recortan en sus extremos. |
 | **Centrado de cifras** | `badgeNumber` y `numberMetrics` en `scene.js` | Alinea la parte visible del número en los dos modos de dibujo de las etiquetas. |
@@ -40,4 +43,4 @@ Los paneles móviles conservan su separación. La ayuda y el ajuste del vidrio s
 
 ## Cabeza de escucha
 
-En `head.js`, `listenerGeometry` reconstruye la malla simétrica y `listenerRelief` calcula el relieve local. El gris base es `bust.gray` (184).
+`decodeHead` en `head.js` lee la escena activa de `HEAD.glb`. `renderHead` usa sus normales y el material gris. `contactShadows` añade sombras locales. El cálculo de luz se actualiza al girar la cámara y se reutiliza mientras la vista permanece fija.

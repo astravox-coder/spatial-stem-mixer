@@ -16,9 +16,9 @@ nav{position:absolute;left:50%;transform:translateX(-50%);gap:1px}
 nav,.actions,#tools,#hud{padding:4px}
 nav button,.actions button{height:36px;padding-inline:16px}
 nav button.active,#tools button.on,.on{color:var(--a);background-color:#16192311;font-weight:600}
-.actions{gap:0}.actions button{padding-inline:13px}.actions #help{width:36px}.actions #export{color:var(--a);font-weight:600}
+.actions{gap:0}.actions button{padding-inline:13px}.actions #help{width:36px}
 #menu{min-width:43px;min-height:43px}
-.actions #add:before{content:'';border-left:1px solid var(--line);height:18px;margin-left:-5px;margin-right:7px}
+
 main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100%;cursor:grab;touch-action:none}#space:active{cursor:grabbing}
 /* A live, blurred body under a separate transparent, refracting edge. */
 :where(.glass,dialog,nav,.actions,#menu,#hud,#pair section){
@@ -65,20 +65,22 @@ aside.glass,#panel{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);
 #trackBody{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;position:relative}
 #panel.moving{box-shadow:none}
 #panel.moving>:is(.glass){box-shadow:0 9px 24px #0d162328,inset 0 .65px 1px #ffffff40}
-#panel :is(.language,#add2){
- position:relative;flex:none;width:100%;margin:0;min-height:45px;
- padding:0 var(--inset);gap:10px;justify-content:flex-start;font-size:14px;font-weight:540;
-}
-#panel #add2{color:var(--a)}
-#panel :is(#add2,.language)>svg{width:18px;height:18px}
-#panel #language{display:block;flex:1;min-width:0;max-width:none;height:45px;min-height:0;padding-left:28px}
-#panel .language>svg{position:absolute;left:var(--inset);pointer-events:none}
+/* One press/drag gesture per key. The system selector itself covers the globe. */
+.rightKeys,.trackKeys{display:flex;align-items:center;gap:var(--key-gap)}
+#panel .trackKeys{justify-content:center;flex:none;pointer-events:none}
+#panel .trackKeys>*{pointer-events:auto}
 #panel .language{cursor:pointer}
+#panel .language>svg{pointer-events:none}
+#panel .language:has(:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
+#panel #language{
+ position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;
+ opacity:0;cursor:pointer;min-width:0;max-width:none;min-height:0;border:0;font-size:16px;
+ border-radius:inherit;touch-action:manipulation
+}
 #panel #tracks{padding-bottom:14px}
 #panel .grip.sw,#panel .grip.se{width:20px;height:20px}
 @media(max-height:600px){
  #panel{gap:7px;min-height:min(184px,100%)}
- #panel :is(.language,#add2),#panel #language{min-height:35px;height:35px}
 }
 #inspector{right:var(--pad);width:var(--ins);z-index:2}
 .panelTitle,#dragbar{gap:1px;padding:12px 14px 9px 20px;touch-action:none;cursor:grab}
@@ -138,8 +140,12 @@ dialog .panelTitle{padding:14px 16px 0 22px}#content{padding:15px 22px 22px;disp
 p{color:var(--muted);margin:0;line-height:1.55}
 #pair{overflow:auto;padding:32px 20px;background:radial-gradient(ellipse at top,#18212d,#0b0e13)}.page{max-width:890px;margin:auto;display:grid;gap:20px;font-size:16px}.pairGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.page section{padding:20px;min-width:0;display:grid;gap:12px}h1,h2{margin:0;letter-spacing:-.5px}h1{font-size:26px}h2{font-size:18px}em{font-style:normal;color:var(--a);margin-right:7px}.pairGrid canvas{width:100%;height:60px}.pairGrid button{overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}.pairActions,#stats{display:flex;gap:12px;flex-wrap:wrap}#stats div{flex:1;color:var(--muted);font-size:14px}#stats strong{display:block;color:var(--a);font-size:22px;white-space:nowrap}
 #angles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#angles button{padding:0}#testAzValue{float:right;color:var(--a)}
-#meterDesk{z-index:8;top:14%;left:calc(50% - min(46%,290px));width:min(92%,580px);height:398px;min-height:300px;overflow:auto;}
-#meterDesk .panelTitle{cursor:grab;touch-action:none;padding:10px 16px}#meterDesk strong{margin-right:auto}
+#meterDesk{
+ position:fixed;z-index:32;top:auto;left:auto;right:var(--pad);bottom:var(--f);
+ width:min(349px,100%);height:413px;min-height:0;min-width:0;max-height:100%;
+ overflow:hidden;resize:none;--radius:27px
+}
+#meterDesk .panelTitle{cursor:default;touch-action:auto;flex:none}#meterDesk strong{margin-right:auto}
 .meterBody,.readFoot{display:flex;align-items:stretch;justify-content:space-between;gap:14px;padding:12px 20px;font-variant-numeric:tabular-nums}
 .meterBody{flex:1;min-height:166px}.stripArea{display:flex;gap:6px;flex:1}.scale{display:flex;flex-direction:column;justify-content:space-between;padding-bottom:17px;color:#686971;font-size:10px}
 #strips{display:flex;justify-content:space-evenly;flex:1;gap:3px}
@@ -149,7 +155,7 @@ p{color:var(--muted);margin:0;line-height:1.55}
 #readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:space-evenly;text-align:center;font-size:11px;color:var(--muted)}
 #readout b{display:block;color:#161718;font-size:19px;font-weight:550}.readFoot{font-size:12px;color:var(--muted);padding-block:0 9px}
 .masterGain{padding:9px 22px 12px;border-top:1px solid var(--line);font-size:13px}.masterGain output{float:right}
-@media(max-width:620px){#meterDesk{height:min(520px,95%);top:3%}.meterBody{flex-direction:column;min-height:290px}#readout{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.meterBody{flex-direction:column;min-height:290px}#readout{grid-template-columns:repeat(2,1fr)}}
 #masterOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #masterOptions label,#objectOptions label{font-size:13px;min-width:0}
 #masterOptions select,#objectOptions select{margin-top:4px}#objectOptions{display:grid;gap:13px}
@@ -173,7 +179,7 @@ p{color:var(--muted);margin:0;line-height:1.55}
  #tools{gap:2px}#tools button{min-width:33px}
  footer.glass{gap:12px;padding-inline:15px}.monitor{padding-left:7px}#levels{width:86px}
 }
-@media(max-width:960px){.brand{font-size:16px}.actions button{font-size:0;gap:0;width:38px}.actions #add:before{display:none}#levels{width:70px}#levels span{font-size:10px}#mode{max-width:132px}#showInspect{top:auto;bottom:12px}}
+@media(max-width:960px){.brand{font-size:16px}.actions button{font-size:0;gap:0;width:38px}#levels{width:70px}#levels span{font-size:10px}#mode{max-width:132px}#showInspect{top:auto;bottom:12px}}
 @media(max-width:799px){
  :root{--h:63px;--f:119px;--side:246px;--ins:259px}.brand,#help{display:none}
  nav{left:calc(50% - 22px)}nav button{font-size:13px;height:32px;padding-inline:10px}
@@ -250,8 +256,7 @@ dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 @media(hover:hover){.dark button:hover:not(:disabled){background-color:#ffffff16}.dark .pick:hover:not(:disabled){background:none}}
 @media(max-width:799px){.dark #panel,.dark #inspector{}}
 
-.dark .actions #export{background:none;color:var(--a)}
-.dark .actions #export:hover{background:#ffffff16}
+
 .dark #content button.primary{background:var(--a);color:#fff}
 .dark #levels span{color:#c5c5ca}
 .dark .track.sel .pick,.dark .track.sel .num,.dark .track.sel .pick svg{color:var(--a)}
@@ -265,7 +270,7 @@ nav{white-space:nowrap}
 #glassButton[aria-expanded=true]{background:#0086ff17;color:var(--a)}
 .actions svg{width:20px;height:20px}
 nav svg{width:18.5px;height:18.5px}
-.actions #add,.actions #export{padding-inline:14px;gap:7px}
+
 #glassPanel{position:absolute;top:calc(50% + 32px);width:min(328px,calc(100% - 20px));--radius:24px;padding:13px 19px 18px;z-index:21}
 .glassHeading,.glassRow,.glassEnds{display:flex;align-items:center;justify-content:space-between}
 .glassHeading{font-size:17px;letter-spacing:-.4px;padding-left:3px}
@@ -360,7 +365,7 @@ button.pressing:not(.pick,#play){background-color:#16181e0f}
 #glassPanel .rangeUI{flex:1}
 #glassPanel input{height:34px}
 #meterDesk .panelTitle{padding:12px 16px 10px 21px;gap:3px}
-#meterDesk{min-width:min(273px,100%);--radius:27px}
+
 #meterDesk .meterNav button{min-height:30px;padding-inline:14px}
 #meterDesk .meterNav{max-width:calc(100% - 24px)}
 dialog{--radius:28px}
@@ -375,12 +380,12 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 #content input[type=file]::file-selector-button{color:var(--ink);background:var(--line);border:0;border-radius:20px;padding:9px 13px}
 #toast{overflow-wrap:anywhere;max-height:70vh;overflow:auto}
 @media(max-width:1190px){
- .actions #add,.actions #export{padding-inline:10px}
+
  .actions #theme,.actions #glassButton,.actions #help{width:35px}
 }
 @media(max-width:1060px){.actions #help{display:none}}
 @media(max-width:960px){
- .actions #add,.actions #export{padding:0;gap:0;min-width:36px}
+
  .actions #theme,.actions #glassButton{min-width:36px}
  .brand{font-size:17px}
  #levels span{font-size:10px}
@@ -429,7 +434,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  nav button{height:36px;font-size:0;min-width:41px;padding:0;gap:0}
  nav button svg{display:block;width:20px;height:20px}
  .actions{padding:3px}
- .actions :is(#add,#export,#theme,#glassButton){min-width:37px;width:37px;height:37px}
+ .actions :is(#theme,#glassButton){min-width:37px;width:37px;height:37px}
  nav:before{top:3px;bottom:3px}
  #roomTab svg{width:21px;height:21px}
  #hud{font-size:13px}
@@ -441,7 +446,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 @media(max-width:366px){
  :root{--pad:9px}
  .bar{padding-inline:7px}
- .actions :is(#add,#export,#theme,#glassButton){width:33px;min-width:33px}
+ .actions :is(#theme,#glassButton){width:33px;min-width:33px}
  .bar nav button{min-width:34px}
  .actions{gap:0}
  .bar #menu{min-width:39px;min-height:39px}
@@ -541,7 +546,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #panel{--inset:19px}
 }
 @media(pointer:coarse){
- #panel :is(.language,#add2),#panel #language{min-height:46px}
  #dragbar{min-height:61px}
  #editbar button{height:40px}
 }
@@ -698,7 +702,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 /* Clearances are applied to the whole three-piece sidebar. */
 [data-park]{display:none!important}
 #room>aside{min-width:0;min-height:0;max-width:100%;max-height:100%}
-#meterDesk{height:min(398px,100%)}
+
 #meterDesk .meterBody{flex:1;overflow:auto;min-height:0}
 #meterDesk .stripArea{min-height:100px}
 #meterDesk .readFoot{flex:none}
@@ -708,7 +712,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 #panel.moving{box-shadow:none}
 #panel.moving .grip:before{z-index:10}
 @media(max-width:620px){
- #room #meterDesk{height:min(495px,96%)}
+
  #room:has(#showInspect:not([hidden])) #hud{left:calc(50% - 68px)}
  #room #showInspect{right:max(10px,calc(50% - 146px));top:auto;bottom:12px}
 }
@@ -725,7 +729,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  #meterDesk .masterGain .rangeUI{flex:1}
  #meterDesk .readFoot{font-size:10px}
 }
-@media(max-width:620px){#meterDesk{height:min(495px,96%)}}
+
 .autoScroll{scrollbar-width:none!important}
 .autoScroll::-webkit-scrollbar{display:none;width:0;height:0}
 .indicator{position:absolute;right:0;width:12px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity var(--time-scrollOut) ease-out}
@@ -752,11 +756,11 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  }
 }
 #panel #add2,#menu,#showInspect{background:var(--coat)}
-#panel #add2.held,#menu.held,#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
+.circleKey.held,#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
 .language,#mode,select,#content select{touch-action:manipulation}
 @media(prefers-reduced-transparency:reduce){
- #panel #add2,#menu,#showInspect{background:#f5f5f7}
- .dark :is(#panel #add2,#menu,#showInspect){background:#262628}
+ :root :is(#room,.bar) .circleKey,#showInspect{background:#f5f5f7}
+ .dark :is(#room,.bar) .circleKey,.dark #showInspect{background:#262628}
 }
 
 #content{min-height:0;grid-auto-rows:max-content;align-content:start}
@@ -769,7 +773,6 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  #room:has(#panel:not([hidden])) #showInspect{right:10px;left:auto;bottom:52px}
  #room #panel,#room #inspector{width:max(216px,calc(100% - 305px));min-width:0;max-width:315px}
  #room #panel .panelTitle{padding-block:5px}
- #room #panel .language,#room #panel #language,#room #panel #add2{height:33px;min-height:33px}
  #room #panel .track{padding-block:3px}
 }
 #masterOptions label{display:flex;flex-direction:column;justify-content:space-between;gap:2px}
@@ -787,17 +790,37 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 
 /* Altura de botón rectangular flotante. One rail height per environment. */
 :root{
- --altura-boton-rectangular-flotante:46px;
+ --diametro-boton-flotante:44px;
+ --altura-boton-rectangular-flotante:var(--diametro-boton-flotante);
+ --key-gap:12px;
  --margen-inferior-flotante:12px;
  --color-curve:cubic-bezier(.3333,0,.6667,1);
 }
 @media(max-height:600px){
- :root{--altura-boton-rectangular-flotante:38px;--margen-inferior-flotante:4px}
+ :root{--diametro-boton-flotante:38px;--margen-inferior-flotante:4px}
 }
 @media(max-width:730px) and (max-height:455px){
- :root{--altura-boton-rectangular-flotante:35px}
+ :root{--diametro-boton-flotante:35px}
 }
-#room #panel :is(#add2,.language,#language),.bar :is(nav,.actions),#room :is(#hud,#tools,#showInspect){
+@media(max-width:960px){:root{--key-gap:9px}}
+@media(max-width:535px){:root{--key-gap:7px}}
+@media(max-width:368px) and (min-height:601px){:root{--diametro-boton-flotante:39px}}
+@media(max-width:335px) and (min-height:601px){:root{--diametro-boton-flotante:36px;--key-gap:6px}}
+:is(.bar,#room) :is(#menu,#add,#export,#add2,.language).circleKey{
+ --radius:50%;position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;
+ width:var(--diametro-boton-flotante);height:var(--diametro-boton-flotante);
+ min-width:var(--diametro-boton-flotante);min-height:var(--diametro-boton-flotante);
+ border-radius:50%;margin:0;padding:0;gap:0;color:var(--ink);background:var(--coat)
+}
+.bar .circleKey:is(#add,#export){-webkit-backdrop-filter:none;backdrop-filter:none}
+.bar .circleKey:is(#add,#export) svg,#panel .circleKey svg{
+ width:min(24px,calc(var(--diametro-boton-flotante) * .56));height:min(24px,calc(var(--diametro-boton-flotante) * .56))
+}
+#panel .circleKey.language svg{width:min(25px,calc(var(--diametro-boton-flotante) * .58));height:min(25px,calc(var(--diametro-boton-flotante) * .58))}
+@media(max-width:520px){.bar .actions :is(#theme,#glassButton){min-width:35px;width:35px}}
+@media(max-width:368px){.bar .actions :is(#theme,#glassButton){min-width:30px;width:30px}}
+@media(max-width:335px){.bar .actions :is(#theme,#glassButton){min-width:27px;width:27px}}
+.bar :is(nav,.actions),#room :is(#hud,#tools,#showInspect){
  height:var(--altura-boton-rectangular-flotante);min-height:var(--altura-boton-rectangular-flotante)
 }
 .bar :is(nav,.actions),#room :is(#hud,#tools){padding-block:4px}
@@ -807,8 +830,6 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 }
 #room #panel{height:calc(100% - 3px - var(--margen-inferior-flotante))}
 #room #hud{bottom:var(--margen-inferior-flotante)}
-#room #panel .language{padding:0}
-#room #panel #language{padding-left:calc(var(--inset) + 28px);padding-right:calc(var(--inset) + 22px);background-position:right var(--inset) center;border-radius:inherit}
 @media(max-width:620px) and (min-height:456px){
  #room #showInspect{bottom:var(--margen-inferior-flotante)}
 }
@@ -845,7 +866,7 @@ footer .transport #loop.on svg{translate:0 0}
 #modal{position:fixed;inset:0;margin:auto}
 #modal::backdrop{transition:background-color var(--time-close) linear,backdrop-filter var(--time-close) linear}
 #modal[data-leaving]::backdrop{background-color:transparent;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
-#room>aside[hidden][data-leaving]{display:flex!important}
+:is(#room>aside,#meterDesk)[hidden][data-leaving]{display:flex!important}
 [data-leaving],[data-leaving] *{pointer-events:none!important}
 .indicator.pending{transition:none;opacity:0}
 .indicator.lit.hint{transition:opacity var(--time-scrollFade) ease-in-out}
@@ -860,7 +881,7 @@ footer .transport #loop.on svg{translate:0 0}
   background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate
  }
  .opticalSurface>.optical{z-index:-2}
- :root:not([data-solid]) :is(#modal,#glassPanel){
+ :root:not([data-solid]) :is(#modal,#glassPanel,#meterDesk){
   background:transparent;
   -webkit-backdrop-filter:none;backdrop-filter:none
  }
@@ -868,7 +889,7 @@ footer .transport #loop.on svg{translate:0 0}
   position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:-2;
   backdrop-filter:var(--lens)
  }
- :root:not([data-solid]) :where(.opticalSurface,#modal,#glassPanel)::before{
+ :root:not([data-solid]) :where(.opticalSurface,#modal,#glassPanel,#meterDesk)::before{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
   background:var(--coat);
   -webkit-backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur));
@@ -918,10 +939,53 @@ footer .transport #loop.on svg{translate:0 0}
  -webkit-mask:var(--film);mask:var(--film)
 }
 
-/* WebKit fallback for the two overlay surfaces. The SVG filter affects
+/* WebKit fallback for overlay surfaces. The SVG filter affects
    just the panel bounds and remains off during normal editing. */
 [data-under-glass]{filter:url(#underGlass);background-color:#e5e6e8}
 .dark [data-under-glass]{background-color:#191a1c}
-:root:has([data-under-glass]) :is(#glassPanel,#modal)::before{
+:root:has([data-under-glass]) :is(#glassPanel,#modal,#meterDesk)::before{
  -webkit-backdrop-filter:none;backdrop-filter:none
+}
+
+
+/* Meter overlay. Both horizontal edges are supplied by positionMeter().
+   The scrolling middle keeps additional measurements available at any height. */
+#meterDesk{
+ --tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .63 * var(--tint-boost));
+ --blur:calc(var(--regular-blur) + 3px + 6px * var(--tint-boost))
+}
+.dark #meterDesk{
+ --milk:29 29 33;--tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .78 * var(--tint-boost))
+}
+#meterDesk .panelTitle{padding:11px 16px 10px 21px;gap:3px}
+#meterDesk .meterBody{
+ flex-direction:column;justify-content:flex-start;gap:13px;
+ padding:9px 11px 12px;overscroll-behavior:contain;touch-action:pan-y
+}
+#meterDesk .stripArea{flex:0 0 100px}
+#meterDesk .readFoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;padding:6px 20px 9px}
+#meterDesk .readFoot>:last-child{text-align:right}
+#meterDesk #readout{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 6px;align-content:start}
+#meterDesk #readout b{line-height:1.22}
+#meterDesk #strips span{width:5px}
+#meterDesk #strips{gap:0}
+#meterDesk #strips small{font-size:8px}
+#meterDesk .masterGain{font-weight:540}
+#meterDesk .masterGain output{font-variant-numeric:tabular-nums}
+@container(max-width:305px){
+ #meterDesk .panelTitle{padding-inline:17px 10px;gap:0}
+ #meterDesk .panelTitle strong{font-size:16px}
+ #meterDesk .meterNav button{padding-inline:10px;font-size:12px}
+ #meterDesk #readout{font-size:10px}
+ #meterDesk .readFoot{padding-inline:15px}
+}
+@media(max-height:600px){
+ #meterDesk .panelTitle{padding-block:4px}
+ #meterDesk .readFoot{padding-block:3px}
+ #meterDesk .meterBody{padding-block:5px}
+}
+@media(max-height:350px){
+ #meterDesk .stripArea{min-height:75px;flex-basis:75px}
+ #meterDesk .panelTitle{padding-block:1px}
+ #meterDesk .meterNav button{min-height:25px}
 }
