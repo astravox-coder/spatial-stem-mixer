@@ -129,7 +129,7 @@ async function bounce(profile,list,progress,sink=null){
  return {blob:new Blob(parts,{type:'audio/wav'}),peak}
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000)}
-function snapshot(){return {version:'1.5.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
+function snapshot(){return {version:'1.6.0-pre1',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
 function saveSettings(){download(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}),'Dolby-Renderer-Session.json')}
 async function readSettings(file){
  try{

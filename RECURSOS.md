@@ -1,4 +1,4 @@
-# Dolby Renderer by astravox · Recursos de interfaz 1.5
+# Dolby Renderer by astravox · Recursos de interfaz 1.6 provisional
 
 Puedes usar los nombres en negrita para pedir un cambio. Por ejemplo, «aplica Rebote 7 % y Fundido de color al icono de monitorización» o «acorta el Cierre al origen».
 
@@ -37,3 +37,7 @@ La óptica es una recreación visual por muestreo. La intensidad del efecto en v
 Los tiempos son referencias de diseño medidas o ajustadas a partir de las grabaciones. La frecuencia de pantalla puede cambiar el fotograma en el que se aprecia una transición. Las preferencias del sistema para reducir movimiento y transparencia tienen prioridad en navegadores compatibles.
 
 Los paneles móviles conservan su separación. La ayuda y el ajuste del vidrio se superponen. La ayuda bloquea la edición y deja correr el transporte. Los selectores usan el menú del sistema, cuyo aspecto y gestos dependen del navegador.
+
+## Cabeza de escucha
+
+En `head.js`, `listenerGeometry` reconstruye la malla simétrica y `listenerRelief` calcula el relieve local. El gris base es `bust.gray` (184).

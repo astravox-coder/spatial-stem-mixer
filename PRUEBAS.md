@@ -1,5 +1,9 @@
 # Historial de verificación de Dolby Renderer by astravox
 
+## Versión 1.6 provisional
+
+Se revisaron la simetría de la cabeza, la continuidad de la malla y su integración visual en la sala. Se omitieron las pruebas de importación, exportación, audio, metadatos y carga.
+
 ## Versión 1.4.1 · Revisión de interfaz
 
 - En Chromium con entrada táctil emulada se revisaron el arrastre diagonal sin inclinación, el retorno de 695 ms y los dos extremos del deslizador.
