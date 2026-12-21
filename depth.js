@@ -19,7 +19,9 @@ const Depth=(()=>{
   return [Math.max(0,Math.floor(l*k)),Math.max(0,Math.floor(t*k)),
    Math.min(width,Math.ceil(r*k)),Math.min(height,Math.ceil(b*k))]
  }
+ const wires=[];
  function begin(ctx){
+  wires.length=0;
   for(const i of used){pool.push(tiles[i]);tiles[i]=null}
   used.length=0;
   if(pool.length>512)pool.length=512;
@@ -140,5 +142,75 @@ const Depth=(()=>{
   const halo=mask(rect(q,r*1.5),(x,y)=>(x-q.x)**2+(y-q.y)**2>r*r?q.depth:Infinity);
   apply(ctx,halo);return true
  }
- return Object.freeze({begin,at,visible,rect,extent,line,plane,mask,apply,segment,surface,orb})
+ // Clip to the projected endpoint silhouettes before doing the depth
+ // test. Reconstruct homogeneous coordinates at both new endpoints.
+ function trim(a,b){
+  const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  const start=a.radius||0,end=b.radius||0;
+  if(length<=start+end)return null;
+  function point(t){
+   const u=a.k*(1-t),v=b.k*t;
+   return {x:a.x+t*dx,y:a.y+t*dy,k:u+v,depth:(a.depth*u+b.depth*v)/(u+v)}
+  }
+  return [start?point(start/length):a,end?point(1-end/length):b]
+ }
+ // Guide fragments have their own depth. They must occlude the selection
+ // shell without making a wire an opaque picking surface.
+ function wire(a,b,width){
+  const dx=b.x-a.x,dy=b.y-a.y;
+  wires.push({a,b,dx,dy,inv:1/(dx*dx+dy*dy||1),r:width*.5})
+ }
+ const patch=document.createElement('canvas'),ink=patch.getContext('2d');
+ const stroke=1.55;
+ function shell(q,objects){
+  const radius=q.radius+4.3,span=radius*1.07+stroke+1;
+  const [l,t,r,b]=rect(q,span),w=r-l,h=b-t;
+  if(w<1||h<1)return null;
+  const image=ink.createImageData(w,h),data=image.data;
+  const nearby=objects.filter(o=>o!==q&&(o.x-q.x)**2+(o.y-q.y)**2<(span+o.radius)**2);
+  const guides=wires.filter(({a,dx,dy,inv,r})=>{
+   const u=clamp(((q.x-a.x)*dx+(q.y-a.y)*dy)*inv,0,1);
+   return (q.x-a.x-dx*u)**2+(q.y-a.y-dy*u)**2<(span+r)**2
+  });
+  // Cache only rays inside the largest swept band. The actual radius,
+  // surface depth and antialias coverage change during the selection pulse.
+  const samples=[],lo=radius*.9-stroke*.5-1/k,hi=radius*1.07+stroke*.5+1/k;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const x=(l+i+.5)/k,y=(t+j+.5)/k,rr=(x-q.x)**2+(y-q.y)**2;
+   if(rr<lo*lo||rr>hi*hi)continue;
+   const solid=at(x,y);
+   if(solid>q.depth)continue;
+   // Preserve adjacent white silhouettes as well as the z test. A
+   // decorative mark must never be mistaken for part of another source.
+   if(solid!==empty&&nearby.some(o=>(o.x-x)**2+(o.y-y)**2<=o.radius**2))continue;
+   const index=4*(j*w+i);
+   data[index+1]=134;data[index+2]=255;
+   let z=empty,cover=0;
+   for(const {a,b,dx,dy,inv,r} of guides){
+    const u=clamp(((x-a.x)*dx+(y-a.y)*dy)*inv,0,1);
+    const d=Math.hypot(x-a.x-u*dx,y-a.y-u*dy);
+    if(d>r+1/k)continue;
+    const s=a.k*(1-u),v=b.k*u,depth=(a.depth*s+b.depth*v)/(s+v);
+    if(depth>z){z=depth;cover=clamp(.5+(r-d)*k,0,1)}
+   }
+   samples.push(index,Math.sqrt(rr),z,cover,solid)
+  }
+  return {q,l,t,w,h,radius,image,samples:new Float32Array(samples)}
+ }
+ function drawShell(ctx,mesh,scale){
+  const {q,l,t,w,h,radius,image,samples}=mesh;
+  const mid=radius*scale,outer=mid+stroke*.5;
+  // The selection is a thin band of the back hemisphere of a concentric
+  // sphere. Evaluate each ray's z separately, including during the pulse.
+  for(let i=0;i<samples.length;i+=5){
+   const d=samples[i+1],z=q.depth-Math.sqrt(Math.max(0,outer*outer-d*d))/q.k;
+   const coverage=clamp(.5+(stroke*.5-Math.abs(d-mid))*k,0,1);
+   image.data[samples[i]+3]=samples[i+4]>z?0:255*coverage*(samples[i+2]>z?1-samples[i+3]:1)
+  }
+  if(patch.width<w)patch.width=w;
+  if(patch.height<h)patch.height=h;
+  ink.putImageData(image,0,0);
+  ctx.save();ctx.resetTransform();ctx.drawImage(patch,0,0,w,h,l,t,w,h);ctx.restore()
+ }
+ return Object.freeze({begin,at,visible,rect,extent,line,plane,mask,apply,segment,surface,orb,trim,wire,shell,drawShell})
 })();

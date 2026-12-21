@@ -260,8 +260,10 @@
  // control when pulled diagonally, including during the elastic return.
  function pose(a,travel=1,lift=1,shape=1){
   const k=1+a.grow*lift,x=Math.abs(a.ux),y=Math.abs(a.uy);
-  const sx=k+shape*(a.stretch*x-a.pinch*Math.max(0,y-x)**2);
-  const sy=k+shape*(a.stretch*y-a.pinch*Math.max(0,x-y)**2);
+  // A very long pull must never invert a key on its return.
+  const length=shape<0?Math.expm1(shape*a.stretch):shape*a.stretch;
+  const sx=k+length*x-shape*a.pinch*Math.max(0,y-x)**2;
+  const sy=k+length*y-shape*a.pinch*Math.max(0,x-y)**2;
   return 'matrix('+[sx,0,0,sy,a.x*travel,a.y*travel].join(',')+')'
  }
  function tickButton(a,t){
@@ -272,11 +274,13 @@
   const k=1-(1-u)**3;
   const pressure=Math.max(k,Math.min(1,dist/(18*a.resistance)));
   // A circular key can take a bigger squeeze than a wide text row.
-  const amount=Math.tanh(dist/(a.h*1.94*a.resistance)),reach=a.h*.765*amount;
+  const amount=Motion.traction(dist,a.h*1.94,a.resistance);
   a.ux=dist?dx/dist:1;a.uy=dist?dy/dist:0;
-  a.x=reach*a.ux;a.y=reach*a.uy;
   a.stretch=.46*amount*a.factor;
-  a.pinch=(.24+.18*a.factor)*amount;
+  const squeeze=(.24+.18*a.factor)*amount;
+  a.pinch=squeeze/Math.hypot(1,squeeze);
+  a.x=Motion.anchor*a.w*a.stretch*a.ux;
+  a.y=Motion.anchor*a.height*a.stretch*a.uy;
   a.grow=pressure*(.055+.18*a.factor);
   if(pressure>0){
    a.el.classList.add('held');
@@ -292,7 +296,7 @@
   const w=el.offsetWidth||36,h=clamp(el.offsetHeight||36,18,48);
   const large=el.id!=='loop'&&(w>h*1.18||Math.max(w,el.offsetHeight)>52);
   const resistance=large?Motion.resistance.large:Motion.resistance.round;
-  const state={el,id,X,Y,h,resistance,factor:clamp((h/w)**.87,0,1),start:performance.now(),
+  const state={el,id,X,Y,w,h,height:el.offsetHeight||h,resistance,factor:clamp((h/w)**.87,0,1),start:performance.now(),
    x:0,y:0,dx:0,dy:0,ux:1,uy:0,grow:0,stretch:0,pinch:0};
   heldButtons.set(id,state);el.classList.add('pressing');pulse(el);
   state.frame=requestAnimationFrame(t=>tickButton(state,t))

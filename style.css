@@ -23,14 +23,14 @@ main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100
 /* A live, blurred body under a separate transparent, refracting edge. */
 :where(.glass,dialog,nav,.actions,#menu,#hud,#pair section){
  --lens:blur(0px);--radius:var(--round);--blur:var(--clear-blur,2px);--tint:var(--glass-alpha,.22);
- --milk:255 255 255;--glint:#ffffff3d;
+ --milk:255 255 255;--glint:rgb(255 255 255 / calc(.035 + .18 * var(--tint-boost,1)));
  --coat:radial-gradient(ellipse 145px 22px at var(--shine,25%) -3px,var(--glint),transparent),
   rgb(var(--milk) / var(--tint));
  border:0;border-radius:var(--radius);
  background:var(--coat);
  box-shadow:0 4px 15px #16224112,0 1px 3px #131a2b08,inset 0 .65px 2px #ffffff6b,inset 0 -.5px 1px #ffffff3b;
- -webkit-backdrop-filter:saturate(134%) blur(var(--blur));
- backdrop-filter:var(--lens) saturate(134%) blur(var(--blur));
+ -webkit-backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur));
+ backdrop-filter:var(--lens) saturate(var(--saturation,134%)) blur(var(--blur));
  isolation:isolate
 }
 :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{
@@ -43,10 +43,13 @@ main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100
 }
 .optical{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:-1}
 :where(aside.glass,#trackBody,dialog,#glassPanel){--tint:var(--regular-alpha,.31);--blur:var(--regular-blur,4px)}
-dialog,#glassPanel,#meterDesk{--tint:calc(.36 + var(--regular-alpha,.31)*.61);--blur:calc(var(--regular-blur,4px) + 6px)}
+dialog,#glassPanel,#meterDesk{
+ --tint:calc(var(--regular-alpha,.31) + (1 - var(--regular-alpha,.31)) * .36 * var(--tint-boost,1));
+ --blur:calc(var(--regular-blur,4px) + 6px * var(--tint-boost,1))
+}
 nav,.actions,#menu,#tools,#hud,#showInspect,footer.glass,#add2,.language{--radius:55px}
 .dark :where(.glass,dialog,nav,.actions,#menu,#hud,#pair section){
- --glint:#ffffff0d;--milk:48 48 51;
+ --glint:rgb(255 255 255 / calc(.014 + .04 * var(--tint-boost,1)));--milk:48 48 51;
  box-shadow:inset 0 .8px 2px #ffffff12,inset 0 -.5px 2px #ffffff09,0 6px 20px #0002
 }
 .dark :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{opacity:.26}
@@ -387,7 +390,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  nav{position:relative;left:0;transform:none;margin-right:0}
  .actions{gap:1px}
  .actions button{min-height:37px}
- #panel,#inspector{width:min(308px,calc(100% - 24px));--tint:calc(.19 + .81*var(--regular-alpha))}
+ #panel,#inspector{width:min(308px,calc(100% - 24px));--tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .19 * var(--tint-boost))}
  #panel .panelTitle,#dragbar{padding-block:10px 7px;padding-inline:18px 13px}
  #inside{display:flex}
  #dragbar>span{display:flex}
@@ -475,9 +478,12 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 #seek{left:0;width:100%}
 #seek::-webkit-slider-thumb{width:1px}
 #seek::-moz-range-thumb{width:1px}
-#glassPanel,dialog{--tint:calc(.49 + var(--regular-alpha,.31)*.5)}
-.dark #glassPanel,.dark dialog{--tint:calc(.65 + var(--regular-alpha,.31)*.35)}
-.dark :is(#inspector,#trackBody,#meterDesk){--muted:#d6d8df;--tint:calc(.2 + var(--regular-alpha)*.8)}
+#glassPanel,dialog{
+ --tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .49 * var(--tint-boost));
+ --blur:calc(var(--regular-blur) + 1.8px + 4.2px * var(--tint-boost))
+}
+.dark #glassPanel,.dark dialog{--tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .65 * var(--tint-boost))}
+.dark :is(#inspector,#trackBody,#meterDesk){--muted:#d6d8df;--tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .2 * var(--tint-boost))}
 @media(min-width:800px) and (max-width:959px){
  #showInspect{top:7px;bottom:auto;min-height:40px}
  #inspector,#panel{width:274px}
@@ -723,7 +729,8 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 .autoScroll{scrollbar-width:none!important}
 .autoScroll::-webkit-scrollbar{display:none;width:0;height:0}
 .indicator{position:absolute;right:0;width:12px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity var(--time-scrollOut) ease-out}
-.indicator i{display:block;border-radius:20px;background:currentColor;width:3px;margin:0 auto;pointer-events:auto;touch-action:none;cursor:grab}
+.indicator i{display:block;position:relative;width:100%;pointer-events:auto;touch-action:none;cursor:grab}
+.indicator i::after{content:"";position:absolute;inset:0;margin:0 auto;border-radius:20px;width:3.5px;background:currentColor}
 .indicator.lit{opacity:.38;transition-duration:.11s}
 .indicator:active i{cursor:grabbing}
 .indicator:hover{opacity:.6}
@@ -745,7 +752,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  }
 }
 #panel #add2,#menu,#showInspect{background:var(--coat)}
-#panel #add2.held,#menu.held,#showInspect.held{--tint:.8}
+#panel #add2.held,#menu.held,#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
 .language,#mode,select,#content select{touch-action:manipulation}
 @media(prefers-reduced-transparency:reduce){
  #panel #add2,#menu,#showInspect{background:#f5f5f7}
@@ -842,7 +849,7 @@ footer .transport #loop.on svg{translate:0 0}
 [data-leaving],[data-leaving] *{pointer-events:none!important}
 .indicator.pending{transition:none;opacity:0}
 .indicator.lit.hint{transition:opacity var(--time-scrollFade) ease-in-out}
-.indicator:not(.lit) i{pointer-events:none}
+.indicator.pending i{pointer-events:none}
 @media(prefers-reduced-motion:reduce){
  .indicator,.indicator.lit,.indicator.lit.hint,#modal::backdrop{transition:none}
 }
@@ -853,11 +860,19 @@ footer .transport #loop.on svg{translate:0 0}
   background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate
  }
  .opticalSurface>.optical{z-index:-2}
- :root:not([data-solid]) .opticalSurface::before{
+ :root:not([data-solid]) :is(#modal,#glassPanel){
+  background:transparent;
+  -webkit-backdrop-filter:none;backdrop-filter:none
+ }
+ :root:not([data-solid]) .htmlLens{
+  position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:-2;
+  backdrop-filter:var(--lens)
+ }
+ :root:not([data-solid]) :where(.opticalSurface,#modal,#glassPanel)::before{
   content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
   background:var(--coat);
-  -webkit-backdrop-filter:saturate(134%) blur(var(--blur));
-  backdrop-filter:saturate(134%) blur(var(--blur))
+  -webkit-backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur));
+  backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur))
  }
  :root:not([data-solid]) .opticalSurface.plainBelow::before{-webkit-backdrop-filter:none;backdrop-filter:none}
 
@@ -868,13 +883,45 @@ footer .transport #loop.on svg{translate:0 0}
  }
 }
 /* Native-resolution WebKit film, with bleed outside the clipping contour. */
-.sceneComposite>.optical{visibility:hidden}
+:root:not([data-clear-edge]) .sceneComposite:has(>.sceneFrost:not([hidden]))>.optical{visibility:hidden}
 .sceneFrost{position:absolute;inset:0;z-index:-2;overflow:hidden;border-radius:inherit;pointer-events:none}
 .sceneFrost canvas{
  position:absolute;left:calc(-1 * var(--bleed));top:calc(-1 * var(--bleed));
  width:calc(100% + 2 * var(--bleed));height:calc(100% + 2 * var(--bleed));
- filter:saturate(134%) blur(var(--blur))
+ filter:saturate(var(--saturation,134%)) blur(var(--blur))
 }
 :root:not([data-solid]) .sceneComposite:has(>.sceneFrost:not([hidden]))::before{
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}
+
+/* At maximum clarity a large surface keeps only a light interior film.
+   The mask belongs to the frost, never to the refracted scene. Each of
+   the six sections measures distance to the same rounded contour. */
+:root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk,#glassPanel,#modal)::before,
+:root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk)>.sceneFrost{
+ --r:var(--radius);
+ --span:calc(100% - var(--r) * 2);
+ --clear:var(--lip-width);
+ --inside:calc(var(--clear) + 10px);
+ --fade:transparent var(--clear),#0002 calc(var(--clear) + 2.5px),#000d calc(var(--inside) - 2.5px),#000 var(--inside),
+  #000 calc(100% - var(--inside)),#000d calc(100% - var(--inside) + 2.5px),#0002 calc(100% - var(--clear) - 2.5px),transparent calc(100% - var(--clear));
+ --curve:#000 calc(var(--r) - var(--inside)),#000d calc(var(--r) - var(--inside) + 2.5px),
+  #0002 calc(var(--r) - var(--clear) - 2.5px),transparent calc(var(--r) - var(--clear));
+ --corner:var(--r) var(--r) no-repeat;
+ --film:linear-gradient(rgb(0 0 0 / var(--film-cover)) 0 0),
+  linear-gradient(to bottom,var(--fade)) center / var(--span) 100% no-repeat,
+  linear-gradient(to right,var(--fade)) center / 100% var(--span) no-repeat,
+  radial-gradient(circle at right bottom,var(--curve)) top left / var(--corner),
+  radial-gradient(circle at left bottom,var(--curve)) top right / var(--corner),
+  radial-gradient(circle at right top,var(--curve)) bottom left / var(--corner),
+  radial-gradient(circle at left top,var(--curve)) bottom right / var(--corner);
+ -webkit-mask:var(--film);mask:var(--film)
+}
+
+/* WebKit fallback for the two overlay surfaces. The SVG filter affects
+   just the panel bounds and remains off during normal editing. */
+[data-under-glass]{filter:url(#underGlass);background-color:#e5e6e8}
+.dark [data-under-glass]{background-color:#191a1c}
+:root:has([data-under-glass]) :is(#glassPanel,#modal)::before{
  -webkit-backdrop-filter:none;backdrop-filter:none
 }

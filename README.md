@@ -1,22 +1,23 @@
-# Dolby Renderer by astravox · 1.4.1
+# Dolby Renderer by astravox · 1.5
 
 Proyecto web independiente de astravox, sin afiliación ni certificación de Dolby Laboratories.
 
 Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura 16 s. El primer lote WAV válido sustituye la demo. Las pistas nuevas se suman a la sesión. El audio se procesa en el dispositivo. No se incluyen los programas ni los algoritmos comerciales de Dolby o Apple.
 
-## Gestos y apariencia en la versión 1.4.1
+## Gestos y apariencia en la versión 1.5
 
 Consulta [Recursos de interfaz](RECURSOS.md) para conocer los nombres de los gestos, sus duraciones y las variables compartidas.
 
+- Los números de pista se centran según el contorno de las cifras. El aro de selección usa la profundidad de la sala. Las líneas estéreo terminan en el contorno de cada esfera.
 - Al finalizar sin bucle, la barra queda llena. La próxima reproducción comienza desde el inicio. Detener vuelve a cero.
 - El botón de ayuda abre una ventana fija. La reproducción puede continuar mientras consultas la guía. El ajuste de vidrio también se abre sobre los paneles.
 - Los menús de idioma, monitoreo y demás selectores pertenecen al sistema. Los controles se pliegan hacia su origen.
 
-- Pulsa el icono de cuadrados superpuestos para ajustar el vidrio. A la izquierda se ve más la sala. A la derecha el cristal tiene más tinte y desenfoque. La refracción se concentra en los últimos 6 píxeles del contorno. El botón con el círculo dividido cambia el tema de toda la interfaz en unos 485 ms. El símbolo completa el giro en unos 900 ms.
-- Toca un botón para ver el rebote del 7 %. Mantén pulsado y arrastra en cualquier dirección para estirarlo. El deslizador responde a la velocidad del gesto. Al mover un objeto en la sala o en el radar, los deslizadores que cambian de valor muestran el mismo efecto. La interfaz respeta las preferencias del sistema de reducir movimiento y transparencia en navegadores compatibles.
+- Pulsa el icono de cuadrados superpuestos para ajustar el vidrio. A la izquierda se ve más la sala. A la derecha el cristal tiene más tinte y desenfoque. La franja óptica mide hasta 10,9 px. En el extremo transparente los controles pequeños quedan sin desenfoque. Las ventanas grandes conservan un ligero velo que se funde hacia sus bordes. Al acercar una esfera al borde se ve cómo su reflejo se comprime y se une a ella. El botón con el círculo dividido cambia el tema de toda la interfaz en unos 485 ms. El símbolo completa el giro en unos 900 ms.
+- Toca un botón para ver el rebote del 7 %. Mantén pulsado y arrastra en cualquier dirección para estirarlo. El lado opuesto se mantiene cerca del origen y la resistencia aumenta progresivamente. El deslizador responde a la velocidad del gesto. Al mover un objeto en la sala o en el radar, los deslizadores que cambian de valor muestran el mismo efecto. La interfaz respeta las preferencias del sistema de reducir movimiento y transparencia en navegadores compatibles.
 - Para buscar un pasaje, arrastra a partir de cualquier lugar de la barra. El avance se calcula desde la posición de reproducción actual. Un toque sin desplazamiento conserva la posición. Con la barra enfocada, las flechas avanzan o retroceden un segundo y Mayús reduce el paso a una décima. Inicio y Fin llevan a los extremos.
 - Al pausar o detener, los segmentos verdes se apagan en aproximadamente un segundo. Esta animación solo afecta a la indicación de nivel. Repetir tiene una animación distinta al activarse y al desactivarse.
-- El botón de barra lateral despliega la lista, Añadir pistas y el idioma como tres superficies separadas. El indicador vertical aparece si existe contenido que se pueda desplazar y se desvanece después de un segundo de inactividad. Las ventanas reservan 12 píxeles de espacio entre paneles. Si no caben, la aplicación deja visible el panel en uso.
+- El botón de barra lateral despliega la lista, Añadir pistas y el idioma como tres superficies separadas. El indicador vertical aparece si existe contenido que se pueda desplazar y se desvanece después de un segundo de inactividad. Puedes tirar de él o desplazarte por el contenido. Al rebasar el límite, el indicador se comprime hacia el extremo fijo y recupera su longitud cuando sueltas. Las ventanas reservan 12 píxeles de espacio entre paneles. Si no caben, la aplicación deja visible el panel en uso.
 
 ## Abrir y guardar
 
@@ -55,7 +56,7 @@ Las exportaciones son PCM de 24 bits, sin normalización, limitador ni dither. R
 3. **ADM · BWF / BW64**. Intercambio polar para EBU, sin cama, dbmd ni LFE separado, hasta 144 emisores. Distancia unitaria con atenuación impresa y azimut positivo hacia la izquierda. El EBU ADM Renderer 2.1.0 rechaza las referencias simultáneas a canal y paquete del perfil con cama. Para esa herramienta elige esta variante.
 4. **Binaural, estéreo y PCM** generan mezclas de canales convencionales. Ningún modo codifica JOC, TrueHD, AC-4, MP4 ni DAMF.
 
-PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. En la 1.4.1 se revisaron la interfaz y la transición al final de la demo. Quedaron pendientes las pruebas de audio, importación, exportación y metadatos. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
+PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. La revisión 1.5 se centró en el diseño. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
 
 ## Diseño y atribuciones
 
@@ -65,4 +66,4 @@ PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. En la 1
 - HRTF Measurements of a KEMAR Dummy-Head Microphone, Bill Gardner y Keith Martin, © 1994 MIT Media Laboratory. Filtros aportados por el proyecto original derivados de MIT_KEMAR_normal_pinna.sofa. [Fuente](https://sound.media.mit.edu/resources/KEMAR.html).
 - [WebRTC VAD, port de Echogarden](https://github.com/echogarden-project/fvad-wasm) 0.2.0. Archivos fvad.js y fvad.wasm, licencia en LICENSE-fvad.txt.
 
-La versión 1.4.1 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los botones de detener y de audífonos buscan los símbolos locales de SF Pro en negrita. Si el sistema no ofrece un glifo compatible se utiliza un dibujo vectorial propio. El paquete no distribuye las fuentes de Apple. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los vídeos aportados, incluidos los ejemplos de gestos, reproducción, transición de tema y refracción.
+La versión 1.5 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los botones de detener y de audífonos buscan los símbolos locales de SF Pro en negrita. Si el sistema no ofrece un glifo compatible se utiliza un dibujo vectorial propio. El paquete no distribuye las fuentes de Apple. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los vídeos aportados, incluidos los ejemplos de gestos, reproducción, transición de tema y refracción.

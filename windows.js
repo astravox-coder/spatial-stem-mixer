@@ -321,19 +321,61 @@ const Windows=(()=>{
   rail.className='indicator';rail.setAttribute('aria-hidden','true');rail.append(thumb);host.append(rail);
   scroll.classList.add('autoScroll');
   if(scroll===$('pair'))rail.style.position='fixed';
-  let timer,waiting,held=false,ratio=0;
+  let timer,waiting,held=null,touch=null,ratio=0,size=0,travel=0,limit=0;
+  let frame=0,previous=0,last=0,drive=0,pull=0,release=null,restTimer=0;
+  function paint(){
+   if(rail.hidden)return;
+   const pos=clamp(scroll.scrollTop,0,limit)*ratio;
+   const shape=reduceMotion.matches?{top:pos,size}:Motion.indicator(size,travel,pos,drive,pull);
+   thumb.style.height=shape.size+'px';thumb.style.transform='translate3d(0,'+shape.top+'px,0)'
+  }
+  function animate(t){
+   frame=0;
+   drive*=Math.exp(-Math.max(0,t-last)/83);last=t;
+   if(Math.abs(drive)<.08)drive=0;
+   if(release){
+    const u=clamp((t-release.at)/Motion.timings.scrollReturn,0,1);
+    // The end stop stays fixed, including through the slight rebound.
+    pull=release.from*(1+9*u)*Math.exp(-9*u)*(1-u*u);
+    if(u===1){release=null;pull=0}
+   }
+   paint();
+   if(!rail.hidden&&(drive||release))frame=requestAnimationFrame(animate)
+  }
+  function startFrame(){
+   if(!frame){last=performance.now();frame=requestAnimationFrame(animate)}
+  }
+  function settle(){
+   clearTimeout(restTimer);
+   if(!pull||release)return;
+   release={at:performance.now(),from:pull};startFrame()
+  }
+  function tension(distance){
+   if(reduceMotion.matches||rail.hidden)return;
+   release=null;pull=distance;paint();
+   clearTimeout(restTimer);
+   if(!held&&!touch&&pull)restTimer=setTimeout(settle,76)
+  }
   function update(){
    const h=scroll.clientHeight,n=scroll.scrollHeight,hidden=h<10||n<=h+1;
    rail.hidden=hidden;
+   limit=Math.max(0,n-h);
+   const value=clamp(scroll.scrollTop,0,limit);
    scroll.classList.toggle('scrollable',!hidden);
-   scroll.classList.toggle('underTop',!hidden&&scroll.scrollTop>4);
-   scroll.classList.toggle('underBottom',!hidden&&n-h-scroll.scrollTop>5);
-   if(hidden)return;
+   scroll.classList.toggle('underTop',!hidden&&value>4);
+   scroll.classList.toggle('underBottom',!hidden&&limit-value>5);
+   if(hidden){previous=drive=pull=ratio=0;release=null;return}
    const top=scroll===host?0:scroll.offsetTop;
-   const extent=h-16,size=Math.min(extent,Math.max(22,extent*h/n));
-   ratio=(extent-size)/(n-h);
-   rail.style.top=(top+5)+'px';rail.style.height=extent+'px';
-   thumb.style.height=size+'px';thumb.style.transform='translateY('+scroll.scrollTop*ratio+'px)'
+   const inset=Math.min(h*.18,clamp(h*.052,10,21)),extent=h-2*inset;
+   size=Math.min(extent-1,Math.max(Math.min(22,extent*.55),extent*h/n));
+   travel=extent-size;ratio=travel/limit;
+   rail.style.top=(top+inset)+'px';rail.style.height=extent+'px';
+   if(value!==previous&&!reduceMotion.matches){
+    drive+=(value-previous)*ratio;startFrame()
+   }
+   previous=value;
+   if(pull<0&&value>1||pull>0&&value<limit-1){pull=0;release=null}
+   paint()
   }
   function show(opening=false,user=false){
    update();clearTimeout(timer);
@@ -355,13 +397,49 @@ const Windows=(()=>{
    if(!held)timer=setTimeout(()=>rail.classList.remove('lit','hint'),Motion.timings.scrollStay)
   }
   scroll.addEventListener('scroll',()=>show(false,true),{passive:true});
+  // Keep native momentum and keyboard scrolling. Track the extra gesture
+  // distance separately because scrollTop stops changing at a boundary.
+  function wheel(e){
+   if(e.ctrlKey||e.shiftKey||!e.deltaY||held||rail.hidden)return;
+   const step=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?scroll.clientHeight:1);
+   const pos=clamp(scroll.scrollTop,0,limit),raw=pos+step;
+   const extra=raw-clamp(raw,0,limit);
+   if(e.currentTarget===rail){e.preventDefault();scroll.scrollTop=raw}
+   if(extra||pull){
+    show(false,true);tension(extra+(extra*pull>0?pull:0))
+   }
+  }
+  scroll.addEventListener('wheel',wheel,{passive:true});
+  rail.addEventListener('wheel',wheel,{passive:false});
+  scroll.addEventListener('touchstart',e=>{
+   if(held||rail.hidden||e.touches.length!==1||e.target.closest('.rangeUI,#pad,input[type=range]'))return;
+   touch={y:e.touches[0].clientY,at:clamp(scroll.scrollTop,0,limit)}
+  },{passive:true});
+  scroll.addEventListener('touchmove',e=>{
+   if(!touch||e.touches.length!==1)return;
+   const raw=touch.at+touch.y-e.touches[0].clientY;
+   const extra=raw-clamp(raw,0,limit);
+   if(extra||pull){show(false,true);tension(extra)}
+  },{passive:true});
+  function touchEnd(){if(touch){touch=null;settle();show()}}
+  for(const key of ['touchend','touchcancel'])scroll.addEventListener(key,touchEnd,{passive:true});
   rail.addEventListener('pointerdown',e=>{
-   if(e.button||!ratio)return;
-   held=true;show(false,true);rail.setPointerCapture(e.pointerId);
-   const y=e.clientY,at=scroll.scrollTop;
-   rail.onpointermove=ev=>{scroll.scrollTop=at+(ev.clientY-y)/ratio};
-   rail.onlostpointercapture=()=>{held=false;rail.onpointermove=null;show()}
+   if(e.button||!ratio||held)return;
+   e.preventDefault();show(false,true);rail.setPointerCapture(e.pointerId);
+   held={id:e.pointerId,y:e.clientY,at:clamp(scroll.scrollTop,0,limit)};
+   clearTimeout(timer);tension(0)
   });
+  rail.addEventListener('pointermove',e=>{
+   if(!held||e.pointerId!==held.id||!ratio)return;
+   const raw=held.at*ratio+e.clientY-held.y;
+   scroll.scrollTop=clamp(raw/ratio,0,limit);
+   tension(raw-clamp(raw,0,travel));update()
+  });
+  function endPull(e){
+   if(!held||e.pointerId!==held.id)return;
+   held=null;settle();show()
+  }
+  for(const key of ['lostpointercapture','pointerup','pointercancel'])rail.addEventListener(key,endPull);
   rail.addEventListener('pointerenter',()=>show(false,true));
   new ResizeObserver(update).observe(scroll);
   new MutationObserver(update).observe(scroll,{childList:true});

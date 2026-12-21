@@ -40,6 +40,7 @@ function path(pts,fill,stroke,width=1,close=true){
  if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
 }
 function segment(a,b,color,width=1){
+ Depth.wire(a,b,width);
  g.save();Depth.segment(g,a,b,width/2+1);path([a,b],null,color,width,false);g.restore()
 }
 function billboard(q,x,y,w,h,paint){
@@ -93,7 +94,23 @@ function boxes(P,layout){
  return captions
 }
 const behind=document.createElement('canvas');
-const badgeCache=new Map();
+const badgeCache=new Map(),numberMetrics=new Map();
+// A font's em box includes the leading and descenders. Align the visible
+// ink of this digit pair instead, also on the cached interaction texture.
+function badgeNumber(ctx,label,color){
+ ctx.font='600 11px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif';
+ ctx.textAlign='center';ctx.textBaseline='alphabetic';
+ let offset=numberMetrics.get(label);
+ if(!offset){
+  const m=ctx.measureText(label);
+  const x=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
+  const y=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+  offset=[Number.isFinite(x)?x:0,Number.isFinite(y)&&y>0?y:4];
+  numberMetrics.set(label,offset)
+ }
+ ctx.fillStyle=color;ctx.fillText(label,...offset)
+}
+document.fonts?.addEventListener('loadingdone',()=>{numberMetrics.clear();badgeCache.clear();if(document.readyState!=='loading')draw()});
 function compactBadge(g,x,y,label,active){
  const key=[label,darkMode,active].join();
  if(!badgeCache.has(key)){
@@ -102,7 +119,7 @@ function compactBadge(g,x,y,label,active){
   ctx.beginPath();ctx.roundRect(-15,-10,30,20,7);ctx.shadowColor='#1725382b';ctx.shadowBlur=5;ctx.shadowOffsetY=2;
   ctx.fillStyle=active?'#0086ff':ink('#f7f8fae6','#363b43e6');ctx.fill();
   ctx.shadowBlur=ctx.shadowOffsetY=0;ctx.strokeStyle='#ffffff75';ctx.lineWidth=.5;ctx.stroke();
-  ctx.font='600 11px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=active?'white':ink('#191b1f','#fff');ctx.fillText(label,0,.5);
+  badgeNumber(ctx,label,active?'white':ink('#191b1f','#fff'));
   badgeCache.set(key,c)
  }
  g.drawImage(badgeCache.get(key),x-18,y-13,36,27)
@@ -114,12 +131,11 @@ function badge(g,x,y,label,tone,compact){
  g.save();g.translate(x,y);g.beginPath();g.roundRect(-15,-10,30,20,7);
  const power=typeof Optics==='undefined'?0:Optics.power;
  if(!compact&&tone<1&&power>0){
-  // At label scale the lip occupies just two CSS pixels. Concentric
-  // subpixel samples converge on an unscaled, undistorted centre.
-  const scale=cv.width/cv.clientWidth,rim=2,steps=Math.ceil(3*scale);
+  // Miniature labels use the same folded profile at their corner radius.
+  const scale=cv.width/cv.clientWidth,rim=Optics.band(7),steps=Math.ceil(rim*scale);
   for(let i=0;i<=steps;i++){
    const d=i*rim/steps,w=15-d,h=10-d;
-   const bend=power*rim*Optics.ray(.5+.5*Math.cos(Math.PI*i/steps));
+   const bend=Math.min(h*.94,power*rim*Optics.bridge(1-i/steps));
    const bx=w-bend,by=h-bend;
    g.save();g.beginPath();g.roundRect(-w,-h,2*w,2*h,7-d);g.clip();
    g.drawImage(behind,(x-bx)*scale,(y-by)*scale,2*bx*scale,2*by*scale,-w,-h,2*w,2*h);
@@ -128,12 +144,12 @@ function badge(g,x,y,label,tone,compact){
   g.beginPath();g.roundRect(-15,-10,30,20,7)
  }
  g.shadowColor='#191a242b';g.shadowOffsetY=3;g.shadowBlur=6;const tint=(typeof Optics==='undefined'?24:Optics.tint)/100;
- const milk=darkMode?[56,61,73,.57+.36*tint]:[255,255,255,.49+.43*tint];
+ const milk=darkMode?[56,61,73,.055+.875*Math.sqrt(tint)]:[255,255,255,.055+.865*Math.sqrt(tint)];
  const mix=(a,b)=>Math.round(Motion.lerp(a,b,tone));
  g.fillStyle='rgba('+[mix(milk[0],0),mix(milk[1],134),mix(milk[2],255),Motion.lerp(milk[3],1,tone)].join()+')';
  g.fill();g.shadowBlur=g.shadowOffsetY=0;
  g.strokeStyle=ink('#ffffffdc','#ffffff62');g.lineWidth=.55;g.stroke();
- textAt(label,0,.5,darkMode?'white':'rgb('+[mix(25,255),mix(27,255),mix(31,255)].join()+')',11,g);g.restore()
+ badgeNumber(g,label,darkMode?'white':'rgb('+[mix(25,255),mix(27,255),mix(31,255)].join()+')');g.restore()
 }
 function renderRoom(){
  if($('room').hidden)return;
@@ -167,7 +183,7 @@ function renderRoom(){
  });
  items.sort((a,b)=>a.q.depth-b.q.depth||Number(a.active)-Number(b.active));
  for(const {q,side,s,active,index} of items){
-  const radius=clamp(q.k*.265,6.7,20);
+  const radius=q.radius=clamp(q.k*.265,6.7,20);
   g.save();
   if(!Depth.orb(g,q,radius)){g.restore();continue}
   g.globalAlpha=audible(s)?1:.54;
@@ -182,6 +198,7 @@ function renderRoom(){
  if(darkMode)g.globalCompositeOperation='difference';
  for(const r of [1.6,3.25,5]){
   const arc=Array.from({length:120},(_,i)=>P([r*Math.cos(i*pi/60),-3.59,r*Math.sin(i*pi/60)]));
+  for(let i=0;i<arc.length;i++)Depth.wire(arc[i],arc[(i+1)%arc.length],.8);
   g.save();Depth.apply(g,Depth.mask(Depth.extent(arc),Depth.plane(arc[0],arc[30],arc[60])));
   path(arc,null,ink('#58677b68','#c3d9f768'),.8);g.restore()
  }
@@ -195,6 +212,7 @@ function renderRoom(){
  }
  g.restore();
  for(const q of pts)billboard(q,q.x,q.y,4,4,()=>{
+  Depth.wire(q,q,4.7);
   g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()
  });
  wall(-1,P);wall(1,P);
@@ -208,9 +226,12 @@ function renderRoom(){
  }
  for(const {q,base,tint} of items)drawDrop(q,base,tint);
  for(const {qs,tint,active} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
-  g.save();Depth.segment(g,qs[0],qs[1],3);
-  path(qs,null,ink('#ffffffe0','#11151aec'),3.6,false);
-  path(qs,null,tint,active?1.75:1.5,false);g.restore()
+  // The join starts on the surface, even if the pair points at the camera.
+  const link=Depth.trim(qs[0],qs[1]);
+  if(!link)continue;
+  g.save();Depth.segment(g,link[0],link[1],3);
+  path(link,null,ink('#ffffffe0','#11151aec'),3.6,false);
+  path(link,null,tint,active?1.75:1.5,false);g.restore()
  }
  if(behind.width!==cv.width||behind.height!==cv.height){behind.width=cv.width;behind.height=cv.height}
  const compact=items.length>28&&(drag||points.size>1);

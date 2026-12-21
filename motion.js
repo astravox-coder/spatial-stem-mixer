@@ -5,9 +5,27 @@ const Motion=(()=>{
  const timings=Object.freeze({
   pulse:280,contact:415,returnKey:695,returnHold:392,swap:530,finish:33,
   tint:245,theme:485,open:410,close:110,shift:224,
-  scrollDelay:410,scrollFade:440,scrollStay:960,scrollOut:290
+  scrollReturn:410,scrollDelay:410,scrollFade:440,scrollStay:960,scrollOut:290
  });
- const resistance=Object.freeze({round:4,large:6});
+ // Resistencia a la tracción. A common continuous spring law with
+ // a linear onset and logarithmic travel, without a stretch ceiling.
+ const resistance=Object.freeze({round:4,large:6,scroll:18});
+ const traction=(distance,unit,resist)=>Math.asinh(distance/(unit*resist));
+ const anchor=.5; // hold the opposite tangent at the pressed position
+ function indicator(size,travel,position,drive,over){
+  // The leading end pulls ahead on the free part of the rail. When
+  // packed against a stop, the opposite end compresses toward that stop.
+  const stretch=traction(drive,7,resistance.scroll);
+  const extra=Math.abs(stretch)*Math.min(17,size*.24);
+  let top=position-Math.min(position,extra*(stretch<0?.82:.18));
+  let bottom=position+size+Math.min(travel-position,extra*(stretch<0?.18:.82));
+  if(over){
+   const strain=traction(over,Math.max(8,size*.11),resistance.scroll);
+   const length=(bottom-top)*Math.exp(-Math.abs(strain));
+   if(over>0)top=bottom-length;else bottom=top+length
+  }
+  return {top,size:bottom-top}
+ }
  const dip=.989,peak=1.07;
  const clamp01=t=>Math.max(0,Math.min(1,t));
  const smooth=t=>(t=clamp01(t),t*t*(3-2*t));
@@ -76,5 +94,5 @@ const Motion=(()=>{
  const root=document.documentElement.style;
  root.setProperty('--pulse-peak',peak);
  for(const key of ['pulse','contact','theme','tint','scrollFade','scrollOut','close'])root.setProperty('--time-'+key,timings[key]+'ms');
- return Object.freeze({timings,resistance,slider,recoil,shift,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
+ return Object.freeze({timings,resistance,traction,anchor,indicator,slider,recoil,shift,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
 })();

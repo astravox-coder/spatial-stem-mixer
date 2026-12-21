@@ -62,13 +62,13 @@ const selectionRings=(()=>{
  function tick(now){
   frame=0;let moving=false;
   c.clearRect(0,0,w,h);
-  for(const {q,clip} of rings){
+  for(const mesh of rings){
+   const {q}=mesh;
    const ms=elapsed(q.s,now);
    if(ms<T.pulse)moving=true;
-   c.save();Depth.apply(c,clip);
+   c.save();
    c.globalAlpha=Math.min(.4+ms/100,1)*(audible(q.s)?1:.57);
-   c.beginPath();c.arc(q.x,q.y,(q.radius+4.3)*Motion.pulseScale(ms,.9),0,Math.PI*2);
-   c.strokeStyle='#0086ff';c.lineWidth=1.55;c.stroke();c.restore()
+   Depth.drawShell(c,mesh,Motion.pulseScale(ms,.9));c.restore()
   }
   for(const b of tags){
    const u=displacement(b,now),x=b.x+u.x,y=b.y+u.y;
@@ -95,8 +95,8 @@ const selectionRings=(()=>{
   [,w,h]=sizeCanvas(canvas);rings=[];
   for(const q of objects){
    if(!selected.has(q.s))continue;
-   const clip=Depth.mask(Depth.rect(q,q.radius+9),q.depth);
-   rings.push({q,clip})
+   const mesh=Depth.shell(q,objects);
+   if(mesh)rings.push(mesh)
   }
   tags=targets.map(target=>bind(target,now));
   tick(now)
@@ -104,8 +104,11 @@ const selectionRings=(()=>{
  return {update,repeat:s=>starts.set(s,{start:performance.now(),peaked:false})}
 })();
 function drawDrop(q,base,tint){
- g.save();Depth.segment(g,q,base,2);g.setLineDash([2.4,3.7]);
- path([q,base],null,tint+'98',.87,false);g.restore();
+ const drop=Depth.trim(q,base);
+ if(drop){
+  g.save();Depth.segment(g,drop[0],base,2);g.setLineDash([2.4,3.7]);
+  path(drop,null,tint+'98',.87,false);g.restore()
+ }
  billboard(base,base.x,base.y,6,6,()=>{
   g.strokeStyle=tint;g.lineWidth=.87;g.beginPath();
   g.ellipse(base.x,base.y,3.7,1.1+Math.abs(Math.sin(pitch))*2.4,0,0,pi*2);g.stroke()
