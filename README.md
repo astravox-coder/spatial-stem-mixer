@@ -1,10 +1,10 @@
-# Dolby Renderer by astravox · 1.4
+# Dolby Renderer by astravox · 1.4.1
 
 Proyecto web independiente de astravox, sin afiliación ni certificación de Dolby Laboratories.
 
 Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura 16 s. El primer lote WAV válido sustituye la demo. Las pistas nuevas se suman a la sesión. El audio se procesa en el dispositivo. No se incluyen los programas ni los algoritmos comerciales de Dolby o Apple.
 
-## Gestos y apariencia en la versión 1.4
+## Gestos y apariencia en la versión 1.4.1
 
 Consulta [Recursos de interfaz](RECURSOS.md) para conocer los nombres de los gestos, sus duraciones y las variables compartidas.
 
@@ -55,7 +55,7 @@ Las exportaciones son PCM de 24 bits, sin normalización, limitador ni dither. R
 3. **ADM · BWF / BW64**. Intercambio polar para EBU, sin cama, dbmd ni LFE separado, hasta 144 emisores. Distancia unitaria con atenuación impresa y azimut positivo hacia la izquierda. El EBU ADM Renderer 2.1.0 rechaza las referencias simultáneas a canal y paquete del perfil con cama. Para esa herramienta elige esta variante.
 4. **Binaural, estéreo y PCM** generan mezclas de canales convencionales. Ningún modo codifica JOC, TrueHD, AC-4, MP4 ni DAMF.
 
-PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. En la 1.4 solo se revisó la presentación de la interfaz. Quedaron pendientes las pruebas de audio, importación, exportación y metadatos. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
+PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. En la 1.4.1 se revisaron la interfaz y la transición al final de la demo. Quedaron pendientes las pruebas de audio, importación, exportación y metadatos. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
 
 ## Diseño y atribuciones
 
@@ -65,4 +65,4 @@ PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. En la 1
 - HRTF Measurements of a KEMAR Dummy-Head Microphone, Bill Gardner y Keith Martin, © 1994 MIT Media Laboratory. Filtros aportados por el proyecto original derivados de MIT_KEMAR_normal_pinna.sofa. [Fuente](https://sound.media.mit.edu/resources/KEMAR.html).
 - [WebRTC VAD, port de Echogarden](https://github.com/echogarden-project/fvad-wasm) 0.2.0. Archivos fvad.js y fvad.wasm, licencia en LICENSE-fvad.txt.
 
-La versión 1.4 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los botones de detener y de audífonos buscan los símbolos locales de SF Pro en negrita. Si el sistema no ofrece un glifo compatible se utiliza un dibujo vectorial propio. El paquete no distribuye las fuentes de Apple. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los vídeos aportados, incluidos los ejemplos de gestos, reproducción, transición de tema y refracción.
+La versión 1.4.1 utiliza una malla propia de maniquí y objetos blancos con oclusión por profundidad. El botón de cuadrados superpuestos regula el tinte y la refracción. Los botones de detener y de audífonos buscan los símbolos locales de SF Pro en negrita. Si el sistema no ofrece un glifo compatible se utiliza un dibujo vectorial propio. El paquete no distribuye las fuentes de Apple. Inter se distribuye con LICENSE-Inter.txt. Referencias en https://developer.apple.com/design/human-interface-guidelines/ y los vídeos aportados, incluidos los ejemplos de gestos, reproducción, transición de tema y refracción.

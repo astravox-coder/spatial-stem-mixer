@@ -1,4 +1,4 @@
-# Dolby Renderer by astravox · Recursos de interfaz 1.4
+# Dolby Renderer by astravox · Recursos de interfaz 1.4.1
 
 Puedes usar los nombres en negrita para pedir un cambio. Por ejemplo, «aplica Rebote 7 % y Fundido de color al icono de monitorización» o «acorta el Cierre al origen».
 

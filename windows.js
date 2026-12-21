@@ -337,12 +337,12 @@ const Windows=(()=>{
   }
   function show(opening=false,user=false){
    update();clearTimeout(timer);
-   if(opening||user){clearTimeout(waiting);waiting=null}
+   if(opening||user){clearTimeout(waiting);waiting=null;rail.classList.remove('pending')}
    if(opening&&!reduceMotion.matches){
-    rail.classList.remove('lit','hint');
+    rail.classList.add('pending');rail.classList.remove('lit','hint');
     // In barra.mov the first glint follows the opening by ~410 ms.
     waiting=setTimeout(()=>{
-     waiting=null;update();
+     waiting=null;rail.classList.remove('pending');update();
      if(rail.hidden||owner.hidden||!owner.offsetWidth)return;
      rail.classList.add('hint','lit');
      timer=setTimeout(()=>rail.classList.remove('lit','hint'),Motion.timings.scrollFade+Motion.timings.scrollStay)

@@ -840,6 +840,7 @@ footer .transport #loop.on svg{translate:0 0}
 #modal[data-leaving]::backdrop{background-color:transparent;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
 #room>aside[hidden][data-leaving]{display:flex!important}
 [data-leaving],[data-leaving] *{pointer-events:none!important}
+.indicator.pending{transition:none;opacity:0}
 .indicator.lit.hint{transition:opacity var(--time-scrollFade) ease-in-out}
 .indicator:not(.lit) i{pointer-events:none}
 @media(prefers-reduced-motion:reduce){

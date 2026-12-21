@@ -1,6 +1,15 @@
 # Historial de verificación de Dolby Renderer by astravox
 
-Este documento corresponde a la versión 1.3. La revisión visual de la versión 1.4 deja para más adelante las pruebas de audio, archivos y metadatos.
+## Versión 1.4.1 · Revisión de interfaz
+
+- En Chromium con entrada táctil emulada se revisaron el arrastre diagonal sin inclinación, el retorno de 695 ms y los dos extremos del deslizador.
+- Se revisaron seis tamaños de pantalla, desde 320 × 568 hasta 1380 × 840. La altura de los grupos flotantes fue uniforme en cada tamaño.
+- Se corrigió un destello al reabrir la barra lateral. El indicador permaneció invisible durante la apertura, apareció después y se desvaneció al quedar inactivo.
+- Se revisaron la oclusión de la sala en seis orientaciones, la transición de posición de las etiquetas y la selección con un máximo del 107 %.
+- Se revisó el vidrio en WebKit a escala 2× con tintes del 0 %, 60 % y 100 %. El entorno fue emulado, sin un iPhone o iPad físico.
+- En la demo interna, con la ayuda abierta, el indicador llegó al 100 % y el símbolo cambió unos 34 ms después del final sin un segundo destello. Con el bucle activo se reanudó desde el inicio.
+
+En esta revisión se omitieron importación, exportación, metadatos, calidad de audio y carga masiva. Las comprobaciones que siguen corresponden exclusivamente a la versión anterior.
 
 ## Versión 1.3
 

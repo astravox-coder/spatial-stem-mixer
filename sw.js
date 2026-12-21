@@ -1,4 +1,4 @@
-const CACHE='spatial-stem-mixer-140-r1';
+const CACHE='spatial-stem-mixer-141-r1';
 const ASSETS=['./', './inter-latin-wght-normal.woff2', './LICENSE-Inter.txt', './optics.js', './motion.js', './gestures.js', './envelope.js', './LICENSE-fvad.txt', './adm.js', './engine.js', './batch.js', './batch-worklet.js', './spatial-core.js', './spatial-fir.wasm', './fvad.js', './fvad.wasm', './windows.js', './glass.js', './head.js', './icon.svg', './icons.js', './index.html', './kemar.bin', './locale.js', './loudness.js', './manifest.webmanifest', './meter-ui.js', './mixer.js', './output.js', './paging.js', './pairs.js', './pcm-worker.js', './scene.js', './depth.js', './orbs.js', './style.css', './tap.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('spatial-stem-mixer-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
