@@ -164,10 +164,10 @@ function mixGraph(ac,list,profile,output,meters=false,master=masterDb,module=nul
 function updateMix(items){if(currentMix)for(let v of currentMix.voices)if(!items||items.includes(v.s))v.change()}
 function lengthSec(){return mode==='dolby'?refD?.audio.duration||0:mode==='apple'?refA?.audio.duration||0:Math.max(0,...stems.map(s=>s.audio.duration))}
 function now(){return playing?clamp(offset+Math.max(0,ctx.currentTime-epoch),0,lengthSec()):offset}
-function halt(reset=true,internal=false){
+function halt(reset=true,internal=false,naturalEnd=false){
  if(!internal){playTicket++;loading=false}
  if(playing&&!internal)drainStrips();
- offset=reset?0:now();playing=false;currentMix?.end();currentMix=null;transport();if(window.meterReady)paintReadout()
+ offset=reset?0:now();playing=false;currentMix?.end();currentMix=null;transport(naturalEnd);if(window.meterReady)paintReadout()
 }
 function route(){
  const dst=context().destination,n=mode.startsWith('d')&&mode!=='dolby'?layouts[mode.slice(1)].length:2;

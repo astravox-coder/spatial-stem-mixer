@@ -6,57 +6,61 @@
  function pill(p,x,y,w,h){
   p.beginPath();p.roundRect(x,y,w,h,h/2)
  }
- function puck(){
+ // Cache lens geometry, never a painted rail. Sample the bounded, rounded
+ // track in its own coordinates after translating and stretching the lens.
+ function lens(){
   const key=[darkMode,Math.round(Optics.tint/5)].join();
   if(knobs.has(key))return knobs.get(key);
   const c=document.createElement('canvas'),w=c.width=144,h=c.height=90;
-  const p=c.getContext('2d'),pixels=p.createImageData(w,h),a=pixels.data;
-  // Reconstruct the two half rails through the thumb. The cap is a
-  // round end; the lens widens it where it crosses the outer meniscus.
-  const d=darkMode?[57,57,61]:[211,211,214];
+  const p=c.getContext('2d'),pixels=p.createImageData(w,h),samples=[];
   const index=2.47-.51*Optics.tint/100;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
    const x=i+.5-w/2,y=j+.5-h/2,u=Math.max(0,Math.abs(x)-(w-h)/2);
    const r=Math.hypot(u,y),b=r-h/2;
    if(b>.45)continue;
    const f=Optics.ray(clamp((r-h*.39)/(h*.11),0,1))*index*11/Math.max(.01,r);
-   const X=x*.919-f*u*Math.sign(x),Y=y*(.922-f-.096*Math.exp(-(((r-h*.39)/5)**2)));
-   const rail=clamp((8.5-Math.abs(Y))*.8,0,1),fill=clamp((8.5-Math.hypot(Math.max(0,X),Y))*.65,0,1);
+   const X=x*.96-f*u*Math.sign(x),Y=y*(.922-f-.096*Math.exp(-(((r-h*.39)/5)**2)));
    const sun=clamp((-.71*x-.7*y)/72,0,1);
-   const glint=Math.pow(sun,4)*.13+Math.pow(Math.max(0,1+b/10),2)*.09+Math.pow(Math.abs(y)/(h*.5),4)*.091;
-   // A small top shadow and bright lower half of the lens remain
-   // visible over an otherwise uniform light or dark surface.
+   const glint=sun**4*.13+Math.max(0,1+b/10)**2*.09+Math.abs(y/(h*.5))**4*.091;
    const shade=Math.exp(-(((y+19)/12)**2)),side=Math.max(0,Math.abs(x)/72-.66)*2.7;
-   const alpha=darkMode?.083+glint+Math.max(0,y)*.0021:
-    .08+.086*shade+.49*clamp((y+6)/22,0,1)+glint;
-   const highlight=darkMode?143-68*shade+25*side:255-157*shade-19*side;
-   const rgb=[highlight,highlight,highlight+(darkMode?7:0)],idx=4*(j*w+i);
-   const coverage=clamp(.52-b,0,1);
-   for(let z=0;z<3;z++){
-    const behind=d[z]+([0,134,255][z]-d[z])*fill;
-    a[idx+z]=(rgb[z]*alpha+behind*rail*(1-alpha))/(alpha+rail*(1-alpha))
-   }
-   a[idx+3]=255*coverage*(alpha+rail*(1-alpha))
+   const alpha=darkMode?.083+glint+Math.max(0,y)*.0021:.08+.086*shade+.49*clamp((y+6)/22,0,1)+glint;
+   const light=darkMode?143-68*shade+25*side:255-157*shade-19*side;
+   samples.push(4*(j*w+i),X/w,Y/h,clamp(.52-b,0,1),alpha,light)
   }
-  p.putImageData(pixels,0,0);
   const edge=p.createLinearGradient(0,0,w,h);
   for(const [pos,v] of [[0,.76],[.26,.12],[.53,.19],[.79,.17],[1,.86]])edge.addColorStop(pos,'rgba(255,255,255,'+v+')');
-  pill(p,1,1,w-2,h-2);p.lineWidth=1.7;p.strokeStyle=edge;p.stroke();
-  knobs.set(key,c);return c
+  const data={c,p,pixels,samples:new Float32Array(samples),edge};
+  if(knobs.size>=3)knobs.delete(knobs.keys().next().value);
+  knobs.set(key,data);return data
+ }
+ function puck(x,kw,kh,left,right,end,rail){
+  const {c,p,pixels,samples:S,edge}=lens(),a=pixels.data;
+  const radius=rail/2,l=left+radius,r=right-radius,cut=end-radius;
+  const d=darkMode?[57,57,61]:[211,211,214],blue=[0,134,255],cool=darkMode?7:0;
+  for(let j=0;j<S.length;j+=6){
+   const i=S[j],u=x+S[j+1]*kw,v=Math.abs(S[j+2]*kh);
+   let bar=0,fill=0;
+   if(v<radius+.5){
+    const dx=Math.max(0,l-u,u-r);
+    bar=clamp(.5+(radius-Math.sqrt(dx*dx+v*v))*2.4,0,1);
+    const fx=Math.max(0,l-u,u-cut);
+    fill=clamp(.5+(radius-Math.sqrt(fx*fx+v*v))*2.4,0,1)*clamp((end-left)/rail,0,1)
+   }
+   const alpha=S[j+4],light=S[j+5],back=bar*(1-alpha),opacity=alpha+back;
+   for(let z=0;z<3;z++){
+    const behind=d[z]+(blue[z]-d[z])*fill;
+    a[i+z]=((light+(z===2?cool:0))*alpha+behind*back)/opacity
+   }
+   a[i+3]=255*S[j+3]*opacity
+  }
+  p.putImageData(pixels,0,0);
+  pill(p,1,1,c.width-2,c.height-2);p.lineWidth=1.7;p.strokeStyle=edge;p.stroke();
+  return c
  }
  const registry=new WeakMap(),active=new Set();
  // Size and transmission follow the measured touch and release separately.
  // A quick up finishes the short growth phase before starting to close.
- const downCurve=[[0,0],[16,.06],[33,.39],[50,.65],[68,.82],[84,.967],[112,1.072],[146,1.058],[202,1.01],[255,1]];
- const upCurve=[[0,1],[32,.94],[64,.73],[98,.52],[142,.31],[187,.146],[242,.04],[305,0],[400,0]];
- function sample(path,t){
-  if(t<=0)return path[0][1];
-  for(let n=1;n<path.length;n++){
-   const [a,u]=path[n-1],[b,v]=path[n];
-   if(t<=b)return u+(v-u)*(t-a)/(b-a)
-  }
-  return path.at(-1)[1]
- }
+ const {sample,slider:{downCurve,upCurve}}=Motion;
  function attach(input){
   if(input.id==='seek'||registry.has(input)||!input.isConnected)return;
   const wrap=document.createElement('span'),canvas=document.createElement('canvas'),p=canvas.getContext('2d');
@@ -72,6 +76,12 @@
   function position(){
    return clamp((+input.value-Number(input.min||0))/(Number(input.max||100)-Number(input.min||0)),0,1)
   }
+  // Float-valued display position, independent of the step of a form field.
+  // Never feed interpolated samples back into the mix.
+  let shown=position(),finger=null,anchor=0;
+  const readout=wrap.closest('.ctrl')?.querySelector('input[type=number]');
+  const precision=readout?Math.max(0,-Math.round(Math.log10(+readout.step))):0;
+  function aim(){return finger??position()}
   function render(t){
    if(!wrap.isConnected)return;
    const w=wrap.clientWidth;
@@ -82,18 +92,28 @@
    if(canvas.width!==W)canvas.width=W;
    if(canvas.height!==H)canvas.height=H;
    p.setTransform(W/(w+36),0,0,H/50,0,0);p.clearRect(0,0,w+36,50);
-   const frac=position(),value=size(t),center=32+frac*(w-28),y=25;
+   if(!frame&&held===null&&t>=closeAt+310||reduceMotion.matches)shown=position();
+   // Keep displayed units in step with sub-pixel movement. The form's
+   // authoritative range and the stored value are never changed here.
+   if(readout&&readout!==document.activeElement&&!readout.placeholder&&!input.disabled){
+    const number=(+input.min+shown*(+input.max-+input.min)).toFixed(precision);
+    if(readout.value!==number)readout.value=number
+   }
+   const frac=shown,value=size(t),center=32+frac*(w-28),y=25;
    // The tail can follow through and bounce past the leading edge. It
    // only changes the glass geometry, never the numeric control value.
    const carry=Math.tanh(lag/6.8)*6.8*value;
    const stretch=Math.min(8,Math.abs(carry)+Math.abs(pull)*.36);
    const x=center+pull+carry*.48,kw=28*(1+.571*value)+stretch*.93,kh=18*(1+.576*value)-stretch*.43;
    const glass=reduceGlass.matches?0:clamp(value*1.22-.085,0,1);
-   const rail=4.75;
+   const rail=4.75,lo=18,hi=w+lo;
+   const begin=Motion.smooth(frac*(w-28)/13),finish=Motion.smooth((1-frac)*(w-28)/13);
+   const end=Motion.lerp(hi,Motion.lerp(lo,center+rail/2,begin),finish);
    p.save();p.beginPath();p.rect(0,0,w+36,50);
    p.roundRect(x-kw/2+.1,y-kh/2+.1,kw-.2,kh-.2,kh/2);p.clip('evenodd');
    pill(p,18,y-rail/2,w,rail);p.fillStyle=darkMode?'#ffffff17':'#13172026';p.fill();
-   pill(p,18,y-rail/2,Math.max(rail,center-18),rail);p.fillStyle=accent;p.fill();p.restore();
+   if(end>lo){pill(p,lo,y-rail/2,end-lo,rail);p.fillStyle=accent;p.fill()}
+   p.restore();
    p.save();pill(p,x-kw/2,y-kh/2,kw,kh);
    p.shadowColor=darkMode?'#0008':'#0000003e';p.shadowOffsetY=1.1*d;p.shadowBlur=(4.1+value*2.6)*d;
    p.fillStyle='rgba(255,255,255,'+(1-glass)+')';p.fill();
@@ -109,7 +129,7 @@
     const blur=Math.sin(Math.PI*glass)*1.8;
     // Soft intermediate frames as the blue rail comes into focus.
     if(blur>.15&&'filter'in p)p.filter='blur('+blur*d+'px)';
-    p.drawImage(puck(),x-kw/2,y-kh/2,kw,kh)
+    p.drawImage(puck(x,kw,kh,lo,hi,end,rail),x-kw/2,y-kh/2,kw,kh)
    }
    p.restore()
   }
@@ -126,17 +146,23 @@
     pull+=pullSpeed*h
    }
    if(reduceMotion.matches||held===null&&t>=closeAt+305){lag=velocity=edge=pull=pullSpeed=0}
+   const goal=aim(),gap=goal-shown;
+   // Exponential response measured in seconds, not frames. A one-pixel
+   // pointer jump traverses subpixels at both 60 and 120 Hz.
+   const tau=held===null?.014:.023;
+   shown+=gap*(1-Math.exp(-dt/tau));
+   if(reduceMotion.matches||Math.abs(shown-goal)*wrap.clientWidth<.016)shown=goal;
    const moving=Math.abs(velocity)+Math.abs(lag)+Math.abs(pullSpeed)+Math.abs(edge-pull)>.025;
    if(!moving){lag=velocity=pullSpeed=0;pull=edge}
    const more=held!==null?t<openedAt+260:t<closeAt+310;
    render(t);
-   if((more||moving)&&!reduceMotion.matches)frame=requestAnimationFrame(tick);
+   if((more||moving||shown!==goal)&&!reduceMotion.matches)frame=requestAnimationFrame(tick);
    else if(held===null)wrap.classList.remove('pressing')
   }
   function queue(){if(!frame){prev=performance.now();frame=requestAnimationFrame(tick)}}
   function follow(){
    if(held===null||reduceMotion.matches)return;
-   const t=performance.now(),x=position()*Math.max(0,wrap.clientWidth-28);
+   const t=performance.now(),x=aim()*Math.max(0,wrap.clientWidth-28);
    if(lastX!=null&&x!==lastX){
     const dx=x-lastX,dt=clamp((t-lastTime)/1000,.006,.055);
     // Integrate a bounded impulse from actual travel and finger speed.
@@ -158,20 +184,31 @@
   }
   function move(e){
    if(held!==e.pointerId||reduceMotion.matches)return;
-   const b=input.getBoundingClientRect(),delta=e.clientX-clamp(e.clientX,b.left+14,b.right-14);
-   edge=Math.tanh(delta/58)*5.9;queue()
+   const b=input.getBoundingClientRect(),span=Math.max(1,b.width-28);
+   const px=e.clientX-b.left-14;
+   if(e.type==='pointerdown'){
+    const grab=px-position()*span;
+    anchor=Math.abs(grab)<=14?grab:0
+   }
+   const delta=px-anchor;
+   finger=clamp(delta/span,0,1);
+   edge=Math.tanh((delta-clamp(delta,0,span))/58)*5.9;follow()
   }
   function release(e){
    if(held===null||e?.pointerId!=null&&e.pointerId!==held)return;
    const t=performance.now();
    closeAt=Math.max(t,openedAt+122);
    full=from+(1-from)*sample(downCurve,closeAt-openedAt);
-   held=null;edge=0;active.delete(api);queue()
+   window.removeEventListener('pointermove',move,true);
+   held=null;finger=null;edge=0;active.delete(api);queue()
   }
   const api={render,press,release,follow};
   registry.set(input,api);
-  input.addEventListener('pointerdown',e=>{if(!e.button){press(e.pointerId);move(e)}});
-  input.addEventListener('pointermove',move);
+  input.addEventListener('pointerdown',e=>{
+   if(e.button||input.disabled)return;
+   press(e.pointerId);
+   if(held===e.pointerId){move(e);window.addEventListener('pointermove',move,{capture:true,passive:true})}
+  });
   for(const key of ['pointerup','pointercancel','lostpointercapture','blur'])input.addEventListener(key,release);
   input.addEventListener('input',()=>{follow();if(!frame)render()});
   input.addEventListener('keydown',e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))press('key')});
@@ -208,7 +245,7 @@
  new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
  $('glassAmount').addEventListener('input',repaint);
  reduceGlass.addEventListener('change',repaint);
- const heldButtons=new Map(),pulses=new WeakMap(),returns=new WeakMap();
+ const heldButtons=new Map(),returns=new WeakMap();
  const buttonSelector='button,input[type=file],select,input[type=checkbox],.language';
  function buttonFrom(e){
   const el=e.target.closest?.(buttonSelector);
@@ -216,25 +253,16 @@
   return el.closest('.language')||el
  }
  function pulse(el){
-  pulses.get(el)?.cancel();
-  pulses.set(el,el.animate([
-   {scale:'1',easing:'ease-out'},
-   {scale:'1.07',offset:90/280,easing:'ease-in-out'},
-   {scale:'.989',offset:180/280,easing:'ease-in-out'},
-   {scale:'1'}
-  ],{duration:280}));
-  if(el===playButton||el===$('stop')){
-   el.classList.remove('tapped');void el.offsetWidth;el.classList.add('tapped')
-  }
+  Motion.pulse(el);
+  if(el===playButton||el===$('stop'))Motion.contact(el)
  }
- // Stretch along the finger vector. R * diag(longitudinal,transverse) *
- // R^-1 keeps lettering upright even when the owner draws a full circle.
+ // Only scale on the screen axes. Off-diagonal terms would tilt a long
+ // control when pulled diagonally, including during the elastic return.
  function pose(a,travel=1,lift=1,shape=1){
-  const {ux:x,uy:y}=a;
-  const p=1+a.grow*lift+a.stretch*shape,q=1+a.grow*lift-a.pinch*shape;
-  const cross=(p-q)*x*y;
-  const sx=q+(p-q)*x*x,sy=q+(p-q)*y*y;
-  return 'matrix('+[sx,cross,cross,sy,a.x*travel,a.y*travel].join(',')+')'
+  const k=1+a.grow*lift,x=Math.abs(a.ux),y=Math.abs(a.uy);
+  const sx=k+shape*(a.stretch*x-a.pinch*Math.max(0,y-x)**2);
+  const sy=k+shape*(a.stretch*y-a.pinch*Math.max(0,x-y)**2);
+  return 'matrix('+[sx,0,0,sy,a.x*travel,a.y*travel].join(',')+')'
  }
  function tickButton(a,t){
   a.frame=0;
@@ -242,12 +270,12 @@
   const dx=a.dx,dy=a.dy,dist=Math.hypot(dx,dy);
   const u=clamp((t-a.start-68)/103,0,1);
   const k=1-(1-u)**3;
-  const pressure=Math.max(k,Math.min(1,dist/18));
+  const pressure=Math.max(k,Math.min(1,dist/(18*a.resistance)));
   // A circular key can take a bigger squeeze than a wide text row.
-  const amount=Math.tanh(dist/(a.h*1.94)),reach=a.h*.715*amount;
+  const amount=Math.tanh(dist/(a.h*1.94*a.resistance)),reach=a.h*.765*amount;
   a.ux=dist?dx/dist:1;a.uy=dist?dy/dist:0;
   a.x=reach*a.ux;a.y=reach*a.uy;
-  a.stretch=.42*amount*a.factor;
+  a.stretch=.46*amount*a.factor;
   a.pinch=(.24+.18*a.factor)*amount;
   a.grow=pressure*(.055+.18*a.factor);
   if(pressure>0){
@@ -262,7 +290,9 @@
   if(a)endButton(a);
   returns.get(el)?.cancel();
   const w=el.offsetWidth||36,h=clamp(el.offsetHeight||36,18,48);
-  const state={el,id,X,Y,h,factor:clamp((h/w)**.87,0,1),start:performance.now(),
+  const large=el.id!=='loop'&&(w>h*1.18||Math.max(w,el.offsetHeight)>52);
+  const resistance=large?Motion.resistance.large:Motion.resistance.round;
+  const state={el,id,X,Y,h,resistance,factor:clamp((h/w)**.87,0,1),start:performance.now(),
    x:0,y:0,dx:0,dy:0,ux:1,uy:0,grow:0,stretch:0,pinch:0};
   heldButtons.set(id,state);el.classList.add('pressing');pulse(el);
   state.frame=requestAnimationFrame(t=>tickButton(state,t))
@@ -272,22 +302,17 @@
   heldButtons.delete(id);cancelAnimationFrame(a.frame);
   el.classList.remove('pressing','held');el.style.removeProperty('transform');
   if(!el.isConnected||reduceMotion.matches||(!a.x&&!a.y&&!a.grow))return;
-  // The reference reaches centre at 130 ms, recoils near 215 ms and
+  // Keep the recoil path and run it slightly slower. The glass
   // settles after a smaller second excursion. Deformation leads travel.
-  const phases=[
-   [0,1,1,1],[18,.95,.96,.956],[52,.70,.8,.71],[85,.39,.51,.38],
-   [120,.105,.2,.06],[151,-.05,.036,-.16],[181,-.117,-.018,-.36],
-   [215,-.135,-.02,-.435],[247,-.119,-.014,-.38],[293,-.079,0,-.245],
-   [349,-.013,.008,-.028],[405,.042,0,.106],[444,.035,0,.084],
-   [505,.007,0,.01],[563,-.006,0,-.014],[640,0,0,0]
-  ];
-  const animation=el.animate(phases.map(([ms,t,k,s])=>({offset:ms/640,transform:pose(a,t,k,s)})),
-   {duration:a.x||a.y?640:365});
+  const animation=el.animate(Motion.recoil.map(([ms,t,k,s])=>({offset:ms/640,transform:pose(a,t,k,s)})),
+   {duration:a.x||a.y?Motion.timings.returnKey:Motion.timings.returnHold});
   returns.set(el,animation)
  }
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
   const el=buttonFrom(e);if(!el)return;
+  // Native pickers may consume pointerup while they own focus.
+  if(e.target.closest('select')&&e.pointerType==='mouse'){Motion.pulse(el);return}
   press(el,e.pointerId,e.clientX,e.clientY)
  },true);
  document.addEventListener('pointermove',e=>{
@@ -330,9 +355,9 @@
   if(reduceMotion.matches)return;
   const a=rolling?play:pause,b=rolling?pause:play;
   for(const el of [a,b])el.getAnimations().forEach(x=>x.cancel());
-  const keyframes=steps=>steps.map(([t,k,opacity])=>({offset:t/530,transform:'scale('+k+')',opacity}));
-  a.animate(keyframes([[0,1,1],[17,.82,1],[34,.635,.81],[50,.48,.65],[68,.34,.49],[101,.265,.2],[152,.22,0],[530,.22,0]]),{duration:530});
-  b.animate(keyframes([[0,.28,0],[34,.29,.05],[67,.324,.38],[83,.374,.52],[135,.659,.68],[183,.886,.82],[232,1.018,.94],[300,1.07,1],[350,1.052,1],[435,1.013,1],[530,1,1]]),{duration:530})
+  const keyframes=steps=>steps.map(([t,k,opacity])=>({offset:t/Motion.timings.swap,transform:'scale('+k+')',opacity}));
+  a.animate(keyframes([[0,1,1],[17,.82,1],[34,.635,.81],[50,.48,.65],[68,.34,.49],[101,.265,.2],[152,.22,0],[530,.22,0]]),{duration:Motion.timings.swap});
+  b.animate(keyframes([[0,.28,0],[34,.29,.05],[67,.324,.38],[83,.374,.52],[135,.659,.68],[183,.886,.82],[232,1.018,.94],[300,1.07,1],[350,1.052,1],[435,1.013,1],[530,1,1]]),{duration:Motion.timings.swap})
  };
 })();
 useDeviceHeadphones().catch(()=>{});

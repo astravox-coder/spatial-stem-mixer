@@ -39,8 +39,13 @@ function path(pts,fill,stroke,width=1,close=true){
  g.beginPath();pts.forEach(({x,y},i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(close)g.closePath();
  if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
 }
-function segment(a,b,color,width=1){path([a,b],null,color,width,false)}
-function textAt(label,x,y,color='#d8e0ea',size=12){g.textAlign='center';g.textBaseline='middle';g.font='600 '+size+'px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif';g.fillStyle=color;g.fillText(label,x,y)}
+function segment(a,b,color,width=1){
+ g.save();Depth.segment(g,a,b,width/2+1);path([a,b],null,color,width,false);g.restore()
+}
+function billboard(q,x,y,w,h,paint){
+ g.save();Depth.apply(g,Depth.mask(Depth.rect({x,y},w,h),q.depth));paint();g.restore()
+}
+function textAt(label,x,y,color='#d8e0ea',size=12,ctx=g){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+size+'px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif';ctx.fillStyle=color;ctx.fillText(label,x,y)}
 function wall(side,project){
  // Project the outlines as world geometry, including the negative space in R.
  let polys=side<0?[[[-.63,-1],[-.28,-1],[-.28,.67],[.64,.67],[.64,1],[-.63,1]]]:
@@ -58,6 +63,8 @@ function wall(side,project){
   const u=clamp((gap-.55)/1.45,0,1);
   g.globalAlpha=u*u*(3-2*u)
  }
+ const corners=polys[0].map(([u,v])=>project(view==='top'?[X,side*(u-mid)*1.65,v*.89]:[X,-v*.89,(u-mid)*.89*orientation]));
+ Depth.apply(g,Depth.mask(Depth.extent(corners),Depth.plane(center,depth,down)));
  g.beginPath();
  for(const poly of polys){
   poly.forEach(([u,v],i)=>{
@@ -71,19 +78,23 @@ function wall(side,project){
  g.fillStyle=ink('#2c354e90','#e8edf58c');g.fill('evenodd');g.restore()
 }
 function boxes(P,layout){
+ const captions=[];
  layout.map(name=>{
  let [az,el]=speakers[name],r=5.34/Math.max(Math.abs(Math.cos(az*rad)),Math.abs(Math.sin(az*rad)));
  let p=name==='LFE'?[1.8,-2.91,-5.2]:[Math.sin(az*rad)*r,el?2.86:-1.67,-Math.cos(az*rad)*r];
  return {name,p,q:P(p)}
  }).sort((a,b)=>a.q.depth-b.q.depth).forEach(({name,p,q})=>{
  const pts=[];for(let y of [-.38,.38])for(let z of [-.26,.26])for(let x of [-.26,.26])pts.push(P([p[0]+x,p[1]+y,p[2]+z]));
- [[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]].map((ids,i)=>({p:ids.map(k=>pts[k]),c:['#52606e','#e1e7eb','#808b98','#808b98','#a7b2be','#a7b2be'][i]})).sort((a,b)=>a.p.reduce((s,v,i)=>s+v.depth-b.p[i].depth,0)).forEach(t=>path(t.p,t.c,'#e5f2ff66',.65));
- textAt(name,q.x,q.y-q.k*.53-7,ink('#373b44','#d1d5de'),11)
- })
+ [[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]].map((ids,i)=>({p:ids.map(k=>pts[k]),c:['#52606e','#e1e7eb','#808b98','#808b98','#a7b2be','#a7b2be'][i]})).sort((a,b)=>a.p.reduce((s,v,i)=>s+v.depth-b.p[i].depth,0)).forEach(t=>{
+  g.save();Depth.surface(g,t.p,true);path(t.p,t.c,'#e5f2ff66',.65);g.restore()
+ });
+ captions.push({name,q})
+ });
+ return captions
 }
 const behind=document.createElement('canvas');
 const badgeCache=new Map();
-function compactBadge(x,y,label,active){
+function compactBadge(g,x,y,label,active){
  const key=[label,darkMode,active].join();
  if(!badgeCache.has(key)){
   const c=document.createElement('canvas');c.width=72;c.height=54;
@@ -98,10 +109,11 @@ function compactBadge(x,y,label,active){
 }
 
 function ink(light,dark){return darkMode?dark:light}
-function badge(x,y,label,active){
+function badge(g,x,y,label,tone,compact){
+ if(compact&&(tone===0||tone===1)){compactBadge(g,x,y,label,!!tone);return}
  g.save();g.translate(x,y);g.beginPath();g.roundRect(-15,-10,30,20,7);
  const power=typeof Optics==='undefined'?0:Optics.power;
- if(!active&&power>0){
+ if(!compact&&tone<1&&power>0){
   // At label scale the lip occupies just two CSS pixels. Concentric
   // subpixel samples converge on an unscaled, undistorted centre.
   const scale=cv.width/cv.clientWidth,rim=2,steps=Math.ceil(3*scale);
@@ -116,8 +128,12 @@ function badge(x,y,label,active){
   g.beginPath();g.roundRect(-15,-10,30,20,7)
  }
  g.shadowColor='#191a242b';g.shadowOffsetY=3;g.shadowBlur=6;const tint=(typeof Optics==='undefined'?24:Optics.tint)/100;
- g.fillStyle=active?'#0086ff':ink('rgba(255,255,255,'+(.49+.43*tint)+')','rgba(56,61,73,'+(.57+.36*tint)+')');g.fill();g.shadowBlur=g.shadowOffsetY=0;
- g.strokeStyle=ink('#ffffffeb','#ffffff62');g.lineWidth=.6;g.stroke();textAt(label,0,.5,active?'#fff':ink('#191b1f','#fff'),11);g.restore()
+ const milk=darkMode?[56,61,73,.57+.36*tint]:[255,255,255,.49+.43*tint];
+ const mix=(a,b)=>Math.round(Motion.lerp(a,b,tone));
+ g.fillStyle='rgba('+[mix(milk[0],0),mix(milk[1],134),mix(milk[2],255),Motion.lerp(milk[3],1,tone)].join()+')';
+ g.fill();g.shadowBlur=g.shadowOffsetY=0;
+ g.strokeStyle=ink('#ffffffdc','#ffffff62');g.lineWidth=.55;g.stroke();
+ textAt(label,0,.5,darkMode?'white':'rgb('+[mix(25,255),mix(27,255),mix(31,255)].join()+')',11,g);g.restore()
 }
 function renderRoom(){
  if($('room').hidden)return;
@@ -125,7 +141,8 @@ function renderRoom(){
  viewMap=camera(w,h);
  const {project:P,corners,scale}=viewMap,pts=corners.map(P),zero=P([0,0,0]);
  const layout=layouts[mode.slice(1)]||layouts['7.1.4'];
- $('layout').textContent=showBoxes?tr('Altavoces')+' '+(layouts[mode.slice(1)]?mode.slice(1):'7.1.4'):tr('Objetos')+' · '+stems.reduce((n,s)=>n+s.n,0);
+ $('layout').hidden=!showBoxes;
+ if(showBoxes)$('layout').textContent=tr('Altavoces')+' '+(layouts[mode.slice(1)]?mode.slice(1):'7.1.4');
  $('cam').textContent=tr('Zoom')+' '+Math.round(zoom*100)+' %';
  // Include the projected room plus any badges that extend past it.
  const bounds=window.roomBounds=[Math.min(...pts.map(q=>q.x))-24,Math.min(...pts.map(q=>q.y))-24,Math.max(...pts.map(q=>q.x))+24,Math.max(...pts.map(q=>q.y))+24];
@@ -134,73 +151,93 @@ function renderRoom(){
  const shade=P([0,-3.56,0]);g.save();g.translate(shade.x,shade.y);g.scale(1,Math.max(.22,Math.abs(Math.sin(pitch))));
  const shadow=g.createRadialGradient(0,0,0,0,0,scale*2.2);shadow.addColorStop(0,'#36435963');shadow.addColorStop(1,'#36435900');g.fillStyle=shadow;g.fillRect(-scale*3,-scale*3,scale*6,scale*6);g.restore();
  if(view!=='top')for(const ids of [[0,2,6,4],[1,3,7,5],[2,3,7,6]])path(ids.map(i=>pts[i]),'#74879b0e');
- // The listener contributes depth to the sources, but the room wireframe
- // and stereo links are guides. Paint every guide after its opaque surface.
- head(P);
- // Difference keeps light guide lines legible over a bright listener in
- // dark mode. Restrict it to the wireframe and restore normal blending.
- g.save();
- if(darkMode)g.globalCompositeOperation='difference';
- for(let r of [1.6,3.25,5])path(Array.from({length:120},(_,i)=>P([r*Math.cos(i*pi/60),-3.59,r*Math.sin(i*pi/60)])),null,ink('#58677b68','#c3d9f768'),.8);
- for(let i=-6;i<=6;i++){
- let col=i===0?ink('#485a6a97','#d6e3f494'):ink('#54657744','#c2d6ec47'),y=-3.6;
- segment(P([i,y,-6]),P([i,y,6]),col,.8);segment(P([-6,y,i]),P([6,y,i]),col,.8)
- }
- for(let i=0;i<8;i++)for(let j of [1,2,4])if(!(i&j)){
- let a=pts[i],b=pts[i+j];let near=a.depth+b.depth>0;segment(a,b,near?ink('#4e596ec2','#e0e8f1cf'):ink('#5360737d','#a8b8cdab'),near?1.15:1)
- }
- g.restore();
- for(let q of pts){g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()}
- wall(-1,P);wall(1,P);
- for(let z of [-6,6]){let q=P([0,z===6?3.6:-3.6,z]);textAt(tr(z<0?'Frente':'Atrás').toUpperCase().split('').join(' '),q.x,q.y+(q.y>zero.y?17:-16),ink('#454b55','#cbcfd5'),11)}
- if(showBoxes)boxes(P,layout);
- let items=[],pairs=[];hitList=[];
+ // Opaque pass. All following guide and billboard fragments see the same
+ // depth field. Drawing order alone cannot resolve a crossing stereo pair.
+ head(P);Depth.begin(g);
+ const captions=showBoxes?boxes(P,layout):[];
+ const items=[],pairs=[],labels=[],labelled=new Set();hitList=[];
  stems.forEach((s,index)=>{
- let arr=s.n===2&&s.width>0&&s.d>0?[-1,1]:[0],ps=arr.map(v=>scenePos(s,v)),qs=ps.map(P),active=selected.has(s);
- const tint=active?'#0086ff':ink('#3c444f','#e3e5eb');
- if(qs.length===2)pairs.push({qs,tint,active});
- qs.forEach((q,i)=>{
- const [x,,z]=ps[i],base=P([x,-3.6,z]);
- drawDrop(q,base,tint);
- items.push({q,world:ps[i],side:arr[i],s,active,index,main:i===0})
- })
+  const arr=s.n===2&&s.width>0&&s.d>0?[-1,1]:[0],ps=arr.map(v=>scenePos(s,v)),qs=ps.map(P),active=selected.has(s);
+  const tint=active?'#0086ff':ink('#3c444f','#e3e5eb');
+  if(qs.length===2)pairs.push({qs,tint,active});
+  qs.forEach((q,i)=>{
+   const [x,,z]=ps[i];
+   items.push({q,base:P([x,-3.6,z]),side:arr[i],s,active,index,tint})
+  })
  });
- // The stereo bridge and wall marks are editing overlays. Drops and
- // source geometry use the actual listener surface for depth testing.
- for(const {qs,tint,active} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
-  segment(...qs,ink('#ffffffe0','#11151aec'),3.6);
-  segment(...qs,tint,active?1.75:1.5)
- }
- if(behind.width!==cv.width||behind.height!==cv.height){behind.width=cv.width;behind.height=cv.height}
- const compact=items.length>28&&(drag||points.size>1);
- if(!compact){const snap=behind.getContext('2d');snap.fillStyle=ink('#e5e6e8','#191a1c');snap.fillRect(0,0,cv.width,cv.height);snap.drawImage(cv,0,0)}
  items.sort((a,b)=>a.q.depth-b.q.depth||Number(a.active)-Number(b.active));
- const labels=[],labelled=new Set();
- for(let {q,side,s,active,index} of items){
+ for(const {q,side,s,active,index} of items){
   const radius=clamp(q.k*.265,6.7,20);
   g.save();
-  if(!maskObject(q,radius)){g.restore();continue}
+  if(!Depth.orb(g,q,radius)){g.restore();continue}
   g.globalAlpha=audible(s)?1:.54;
   paintOrb(q,radius);
   const r=radius+3;
   hitList.push({...q,s,side,r,radius});
-  if(!labelled.has(s)){labels.push({q,index,r,active,s});labelled.add(s)}
+  if(!labelled.has(s)){labels.push({q,index,r,active,s,side});labelled.add(s)}
   if(side&&s.width>22)textAt(side<0?'L':'R',q.x,q.y+.55,'#38424d',clamp(radius*.91,8,12));
   g.restore()
  }
- selectionRings.update(hitList);
- const occupied=[];
- for(const {q,index,r,active,s} of labels.reverse().sort((a,b)=>Number(b.active)-Number(a.active))){
+ g.save();
+ if(darkMode)g.globalCompositeOperation='difference';
+ for(const r of [1.6,3.25,5]){
+  const arc=Array.from({length:120},(_,i)=>P([r*Math.cos(i*pi/60),-3.59,r*Math.sin(i*pi/60)]));
+  g.save();Depth.apply(g,Depth.mask(Depth.extent(arc),Depth.plane(arc[0],arc[30],arc[60])));
+  path(arc,null,ink('#58677b68','#c3d9f768'),.8);g.restore()
+ }
+ for(let i=-6;i<=6;i++){
+  const col=i===0?ink('#485a6a97','#d6e3f494'):ink('#54657744','#c2d6ec47'),y=-3.6;
+  segment(P([i,y,-6]),P([i,y,6]),col,.8);segment(P([-6,y,i]),P([6,y,i]),col,.8)
+ }
+ for(let i=0;i<8;i++)for(const j of [1,2,4])if(!(i&j)){
+  const a=pts[i],b=pts[i+j],near=a.depth+b.depth>0;
+  segment(a,b,near?ink('#4e596ec2','#e0e8f1cf'):ink('#5360737d','#a8b8cdab'),near?1.15:1)
+ }
+ g.restore();
+ for(const q of pts)billboard(q,q.x,q.y,4,4,()=>{
+  g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()
+ });
+ wall(-1,P);wall(1,P);
+ for(const z of [-6,6]){
+  const q=P([0,z===6?3.6:-3.6,z]),y=q.y+(q.y>zero.y?17:-16);
+  billboard(q,q.x,y,49,10,()=>textAt(tr(z<0?'Frente':'Atrás').toUpperCase().split('').join(' '),q.x,y,ink('#454b55','#cbcfd5'),11))
+ }
+ for(const {name,q} of captions){
+  const y=q.y-q.k*.53-7;
+  billboard(q,q.x,y,20,10,()=>textAt(name,q.x,y,ink('#373b44','#d1d5de'),11))
+ }
+ for(const {q,base,tint} of items)drawDrop(q,base,tint);
+ for(const {qs,tint,active} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
+  g.save();Depth.segment(g,qs[0],qs[1],3);
+  path(qs,null,ink('#ffffffe0','#11151aec'),3.6,false);
+  path(qs,null,tint,active?1.75:1.5,false);g.restore()
+ }
+ if(behind.width!==cv.width||behind.height!==cv.height){behind.width=cv.width;behind.height=cv.height}
+ const compact=items.length>28&&(drag||points.size>1);
+ if(!compact){
+  const snap=behind.getContext('2d');
+  snap.fillStyle=ink('#e5e6e8','#191a1c');snap.fillRect(0,0,cv.width,cv.height);snap.drawImage(cv,0,0)
+ }
+ const targets=[];
+ for(const {q,index,r,active,s,side} of labels.reverse().sort((a,b)=>Number(b.active)-Number(a.active))){
   const dirs=[[0,-1],[0,1],[1,0],[-1,0],[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85]];
-  const valid=dirs.map(([u,v])=>[q.x+u*(r+23),q.y+v*(r+15)]).find(([x,y])=>x>16&&x<w-16&&y>12&&y<h-12&&listenerDepth(x,y)<q.depth&&
-    !occupied.some(([a,b])=>Math.abs(a-x)<33&&Math.abs(b-y)<24)&&
-    !hitList.some(o=>Math.hypot(Math.max(0,Math.abs(o.x-x)-15),Math.max(0,Math.abs(o.y-y)-10))<o.radius+(selected.has(o.s)?6:0)));
-  if(!valid&&!active)continue;
-  const [x,y]=valid||[q.x,q.y-r-15];
+  let target=null;
+  for(let pass=0;pass<2&&!target;pass++){
+   for(let i=0;i<dirs.length;i++){
+    const [u,v]=dirs[i],x=q.x+u*(r+23+pass*33),y=q.y+v*(r+15+pass*24);
+    if(x<=16||x>=w-16||y<=12||y>=h-12)continue;
+    if(targets.some(o=>Math.abs(o.x-x)<33&&Math.abs(o.y-y)<24))continue;
+    if(hitList.some(o=>Math.hypot(Math.max(0,Math.abs(o.x-x)-15),Math.max(0,Math.abs(o.y-y)-10))<o.radius+(selected.has(o.s)?6:0)))continue;
+    target={x,y,slot:i+8*pass};break
+   }
+  }
+  if(!target&&!active)continue;
+  const {x,y,slot}=target||{x:q.x,y:q.y-r-15,slot:0};
   bounds[0]=Math.min(bounds[0],x-18);bounds[1]=Math.min(bounds[1],y-14);
   bounds[2]=Math.max(bounds[2],x+18);bounds[3]=Math.max(bounds[3],y+14);
-  occupied.push([x,y]);(compact?compactBadge:badge)(x,y,String(index+1).padStart(2,'0'),active)
+  targets.push({s,q,x,y,slot,side,active,compact,label:String(index+1).padStart(2,'0')})
  }
+ selectionRings.update(hitList,targets)
 }
 function padRadius(w,h){return Math.max(1,Math.min(h/2-8,w/2-14))}
 function renderPad(){
@@ -238,7 +275,7 @@ function spread(){let [[x,y],[a,b]]=[...points.values()];return Math.hypot(x-a,y
 cv.onpointerdown=e=>{
  let [x,y]=xy(e);points.set(e.pointerId,[x,y]);cv.setPointerCapture(e.pointerId);
  if(points.size>1){pinch=spread();drag=null;return}
- const hit=hitList.slice().reverse().find(q=>Math.hypot(q.x-x,q.y-y)<=Math.max(q.r,e.pointerType==='touch'?20:13)&&inFront(q,q.radius,x,y));
+ const hit=hitList.slice().reverse().find(q=>Math.hypot(q.x-x,q.y-y)<=Math.max(q.r,e.pointerType==='touch'?20:13)&&Depth.visible(q,q.radius,x,y));
  drag={x,y,hit,yaw,pitch,old:hit&&selected.has(hit.s),moved:false};
  if(hit){
  const s=hit.s;
@@ -276,7 +313,7 @@ function viewButtons(){document.querySelectorAll('[data-view]').forEach(b=>b.cla
 function changeView(v){view=v;[yaw,pitch]=v==='top'?[0,pi/2]:v==='front'?[pi,0]:[2.78,.31];zoom=1;viewButtons();draw()}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>changeView(b.dataset.view));
 $('home').onclick=()=>changeView('iso');
-$('speakers').onclick=()=>{showBoxes=!showBoxes;pressed($('speakers'),showBoxes);draw()};
+$('speakers').onclick=()=>{showBoxes=!showBoxes;pressed($('speakers'),showBoxes);$('layout').hidden=!showBoxes;Windows.request();draw()};
 function placePad(e){let [x,y]=xy(e,pad);x-=pad.clientWidth/2;y-=pad.clientHeight/2;let d=+metres(5.7*Math.hypot(x,y)/padRadius(pad.clientWidth,pad.clientHeight)).toFixed(2);
  for(let s of selected){s.az=Math.round(Math.atan2(x,-y)/rad);s.d=d}window.followObjectRanges?.(e.pointerId);changed()}
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);remember();placePad(e)};

@@ -96,7 +96,7 @@ $('metadata').onclick=()=>{
  $('objSize').oninput=()=>{$('sizeVal').textContent=$('objSize').value+' %';$('objSize').style.setProperty('--v',$('objSize').value+'%')};$('objSize').oninput();
  $('acceptMeta').onclick=()=>{
   remember();for(let item of group)Object.assign(item,{toBed:!!+$('routeBed').value,brm:+$('brm').value,bypass:$('bypass').checked,size:+$('objSize').value});
-  $('modal').close();refresh()
+  Windows.dismiss();refresh()
  }
 };
 function masterControls(){

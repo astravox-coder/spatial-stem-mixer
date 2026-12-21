@@ -100,24 +100,25 @@ function switchAppearance(){
   const p=getComputedStyle(c);
   Object.assign(copy.style,{position:'absolute',pointerEvents:'none',left:c.offsetLeft+'px',top:c.offsetTop+'px',
    width:c.clientWidth+'px',height:c.clientHeight+'px',borderRadius:p.borderRadius,zIndex:p.zIndex});
-  c.after(copy);copy.animate([{opacity:1},{opacity:0}],{duration:480,easing}).finished.catch(()=>{}).then(()=>copy.remove())
+  c.after(copy);copy.animate([{opacity:1},{opacity:0}],{duration:Motion.timings.theme,easing}).finished.catch(()=>{}).then(()=>copy.remove())
  }
  apply();
- setTimeout(()=>{if(switchId===id)rootUI.removeAttribute('data-blending')},510)
+ setTimeout(()=>{if(switchId===id)rootUI.removeAttribute('data-blending')},Motion.timings.theme+25)
 }
 $('theme').onclick=switchAppearance;
 
 applyTheme();
 for(const id of ['plusZoom','minusZoom'])$(id).onclick=()=>{zoom=clamp(zoom*(id==='plusZoom'?1.12:1/1.12),.52,3.8);draw()};
 const glassPanel=$('glassPanel'),glassButton=$('glassButton');
-const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const reduceMotion=Motion.reduced;
 function glassPopover(open){
- glassPanel.hidden=!open;
+ if(glassButton.getAttribute('aria-expanded')===String(open))return;
  glassButton.setAttribute('aria-expanded',String(open));
- if(!open)return;
+ if(!open){Windows.hide(glassPanel,()=>glassPanel.hidden=true);return}
+ Windows.interrupt(glassPanel);glassPanel.hidden=false;
  Windows.positionPopover();Windows.reveal(glassPanel)
 }
-glassButton.onclick=()=>glassPopover(glassPanel.hidden);
+glassButton.onclick=()=>glassPopover(glassButton.getAttribute('aria-expanded')!=='true');
 $('glassAmount').oninput=e=>Optics.apply(e.target.value);
 $('glassAmount').onchange=()=>Optics.save();
 $('glassReset').onclick=()=>{Optics.apply(24);Optics.save()};
@@ -130,7 +131,7 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!glassPanel.hidden){glassPopover(false);glassButton.focus()}
 });
-addEventListener('resize',()=>{if(!glassPanel.hidden)glassPopover(true)});
+addEventListener('resize',()=>{if(!glassPanel.hidden)Windows.positionPopover()});
 Optics.init();Windows.init();
 document.addEventListener('pointermove',e=>{
  const el=e.target.closest?.('.glass,nav,.actions,#menu,#hud,dialog');

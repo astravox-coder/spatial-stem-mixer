@@ -129,7 +129,7 @@ async function bounce(profile,list,progress,sink=null){
  return {blob:new Blob(parts,{type:'audio/wav'}),peak}
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000)}
-function snapshot(){return {version:'1.3.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
+function snapshot(){return {version:'1.4.0',admOptions,masterDb,tracks:stems.map(s=>({name:s.name,channels:s.n,duration:s.audio.duration,...Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))}))}}
 function saveSettings(){download(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}),'Dolby-Renderer-Session.json')}
 async function readSettings(file){
  try{
@@ -142,7 +142,7 @@ async function readSettings(file){
  }
  halt();remember();
  if(data.admOptions)for(const [k,set] of Object.entries({fps:[1,2,3,4,5,6],downmix:[0,1,2,3,4],warp:[0,1,2,3],bedMode:[0,1,2,3]}))if(set.includes(data.admOptions[k]))admOptions[k]=data.admOptions[k];
- for(let [s,v] of edits)Object.assign(s,v);masterDb=clamp(data.masterDb,-48,6);$('gain').value=masterDb;$('gain').oninput();refresh();$('modal').close();toast('Ajustes restaurados')
+ for(let [s,v] of edits)Object.assign(s,v);masterDb=clamp(data.masterDb,-48,6);$('gain').value=masterDb;$('gain').oninput();refresh();Windows.dismiss();toast('Ajustes restaurados')
  }catch{toast('Importa primero los mismos WAV de la sesión guardada.')}
 }
 function showExport(){
@@ -178,9 +178,9 @@ function showExport(){
  catch(e){if(e.name!=='AbortError')$('details').textContent=e.message;return}
  }
  $('content').innerHTML='<p>Renderizando en este dispositivo…</p><progress max="1" value="0" id="bar"></progress><button id="cancel">Cancelar</button>';
- let bar=$('bar');$('cancel').onclick=()=>$('modal').close();
+ let bar=$('bar');$('cancel').onclick=()=>Windows.dismiss();
  try{
- const result=await bounce(val,stems.map(s=>({...s})),p=>{bar.value=p;return $('modal').open&&bar.isConnected},sink);
+ const result=await bounce(val,stems.map(s=>({...s})),p=>{bar.value=p;return $('modal').open&&!$('modal').hasAttribute('data-leaving')&&bar.isConnected},sink);
  if(!result||!bar.isConnected){await sink?.abort();return}await sink?.close();
  let {peak,blob}=result;
  $('content').innerHTML='<b>'+tr('Render terminado')+' · '+(blob.size/1e6).toFixed(2)+' MB</b><p>'+tr('Pico de muestra')+' '+(peak===0?'−∞':db(peak).toFixed(2))+' dBFS. '+(peak>=1?tr('Hay recorte. Reduce el máster antes de volver a exportar.'):'')+'</p><button class="primary" id="dl">Descargar WAV</button><button id="back">Volver a formatos</button>';

@@ -4,8 +4,8 @@ let selected=new Set(),multi=false,historyStack=[],isDemo=true,toastTimeout,fold
 const current=()=>[...selected].at(-1);
 function pressed(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
 function toast(t){$('toast').textContent=tr(t);$('toast').hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').hidden=true,4400)}
-function modal(t,html){$('title').textContent=t;$('content').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
-$('dismiss').onclick=()=>$('modal').close();
+function modal(t,html,info=false){$('title').textContent=t;$('content').innerHTML=html;Windows.openDialog(info)}
+$('dismiss').onclick=()=>Windows.dismiss();
 function formatTime(t,ms=false){const i=Math.floor(t*100+.0001),n=x=>String(x).padStart(2,'0');return n(Math.floor(i/6000))+':'+n(Math.floor(i/100)%60)+(ms?'.'+n(i%100):'')}
 function choose(s){
  if(s&&!multi&&selected.has(s))selectionRings.repeat(s);
@@ -58,9 +58,18 @@ $('menu').onclick=()=>{if($('room').hidden)page(false);
 $('close').onclick=hideInspector;
 function hideInspector(){$('inspector').hidden=true;$('showInspect').hidden=!current()}
 $('showInspect').onclick=()=>{$('showInspect').hidden=true;if(innerWidth<960)$('panel').hidden=true;refresh()};
-$('collapse').onclick=()=>{folded=!folded;$('inspector').classList.toggle('mini',folded);$('collapse').innerHTML=icon(folded?'plus':'minus');const b=$('collapse'),key=folded?'Expandir inspector':'Plegar inspector';b.dataset.tip=b.dataset.aria=key;b.title=tr(key);b.setAttribute('aria-label',tr(key));b.setAttribute('aria-expanded',String(!folded));
- draw();fitInspector();
- if(!folded){Windows.reveal($('inside'));Windows.flash($('inspector'))}
+$('collapse').onclick=()=>{
+ const inside=$('inside');
+ if(inside.hasAttribute('data-leaving')){Windows.interrupt(inside);Windows.reveal(inside);return}
+ function setFold(next){
+  folded=next;$('inspector').classList.toggle('mini',folded);
+  const b=$('collapse'),key=folded?'Expandir inspector':'Plegar inspector';
+  b.innerHTML=icon(folded?'plus':'minus');b.dataset.tip=b.dataset.aria=key;
+  b.title=tr(key);b.setAttribute('aria-label',tr(key));b.setAttribute('aria-expanded',String(!folded));
+  draw();fitInspector()
+ }
+ if(!folded)Windows.hide(inside,()=>setFold(true));
+ else{setFold(false);Windows.reveal(inside);Windows.flash($('inspector'),true)}
 };
 function fitInspector(){if(typeof Windows!=='undefined')Windows.request()}
 const controls=[['az','Azimut',-180,180,1,'°'],['el','Elevación',-90,90,1,'°'],['d','Distancia',0,20,.01,' m'],['width','Anchura estéreo',0,180,1,'°'],['level','Ganancia',-60,18,.1,' dB']];
@@ -94,7 +103,7 @@ $('reset').onclick=()=>{remember();for(let s of selected)Object.assign(s,default
 $('remove').onclick=()=>confirmClear([...selected]);
 function confirmClear(items){
  modal('Eliminar pistas','<p>'+tr('Se quitarán')+' '+items.length+' '+tr('pistas de esta sesión. Los archivos originales se conservan.')+'</p><button id="yes" class="primary">Eliminar</button>');
- $('yes').onclick=()=>{remember();halt();stems=stems.filter(s=>!items.includes(s));selected.clear();resetMeter();$('modal').close();refresh()}
+ $('yes').onclick=()=>{remember();halt();stems=stems.filter(s=>!items.includes(s));selected.clear();resetMeter();Windows.dismiss();refresh()}
 }
 function listTracks(){
  const list=$('tracks'),top=list.scrollTop;
@@ -116,11 +125,16 @@ function listTracks(){
  p.onclick=()=>choose(s);row.querySelector('canvas').onclick=()=>choose(s);
  m.onclick=()=>toggleMute('mute',s);b.onclick=()=>toggleMute('solo',s);
  f.onclick=()=>{
+  const extra=row.querySelector('.extra');
+  if(extra&&s.open){
+   if(extra.hasAttribute('data-leaving')){Windows.interrupt(extra);Windows.reveal(extra);return}
+   Windows.hide(extra,()=>{s.open=false;refresh()});return
+  }
   s.open=!s.open;
   if(s.open&&!selected.has(s)){if(!multi)selected.clear();selected.add(s)}
   refresh();
   if(s.open){
-   Windows.reveal(row.querySelector('.extra'));Windows.flash($('panel'))
+   Windows.reveal(row.querySelector('.extra'));Windows.flash($('panel'),true)
   }
  };
  }
@@ -207,11 +221,19 @@ function clock(){
 }
 // Paint at the display cadence using the audio clock. Text and metering can
 // run at a lower cadence without quantising the white edge of the playhead.
-let lastFrameTime=0,edgeTime=0;
+let lastFrameTime=0,edgeTime=0,finishTimer=0;
+// The supplied end clip holds its full rail for about two frames at 60 Hz.
+// Keep the final sample position. Only a deliberate stop rewinds the rail.
+function finishPlayback(){
+ if(!playing||seeking)return;
+ if(loop){start(0);return}
+ halt(false,false,true)
+}
 function followAudio(t){
  progressFrame=0;
  if(!playing||seeking)return;
  const n=lengthSec(),sample=ctx.currentTime,position=Math.max(0,sample-epoch);
+ if(offset+position>=n){finishPlayback();return}
  const dt=(t-lastFrameTime)*.001;
  // Some devices expose currentTime in 1024-frame steps. Interpolate
  // between callbacks, keeping the visual estimate within one such step.
@@ -229,9 +251,16 @@ function followAudio(t){
 }
 const playButton=$('play');
 playButton.innerHTML='<span class="playGlyph">'+icon('play',24)+'</span><span class="pauseGlyph">'+icon('pause',24)+'</span>';
-function transport(){
+function transport(naturalEnd=false){
+ if(finishTimer&&(playing||loading||seeking||offset!==lengthSec()||!offset)){
+  clearTimeout(finishTimer);finishTimer=0
+ }
+ if(naturalEnd&&!Motion.reduced.matches){
+  clearTimeout(finishTimer);
+  finishTimer=setTimeout(()=>{finishTimer=0;transport()},Motion.timings.finish)
+ }
  playButton.disabled=!lengthSec();
- const rolling=playing||loading||seeking&&wasPlaying;
+ const rolling=playing||loading||seeking&&wasPlaying||!!finishTimer;
  if(playing&&!progressFrame)progressFrame=requestAnimationFrame(followAudio);
  if(!playing&&progressFrame){cancelAnimationFrame(progressFrame);progressFrame=0;lastFrameTime=0}
  timeline.classList.toggle('following',playing);
@@ -346,7 +375,7 @@ function meters(){
  $('peak').textContent=(peak<=-100?'−∞':peak.toFixed(1))+' dBFS';$('peak').style.color=peak>=0?'#ff7459':'';
  document.querySelectorAll('.meterRow').forEach((el,i)=>{const v=m[i]??-200;el.children[1].value=v;el.lastChild.textContent=v<-99?'−∞':v.toFixed(1)})
 }
-setInterval(()=>{if(playing){if(now()>=lengthSec()){halt();if(loop)start(0)}else clock()}if(playing||$('modal').open||$('peak').textContent!=='−∞ dBFS')meters()},65);
+setInterval(()=>{if(playing){if(now()>=lengthSec())finishPlayback();else clock()}if(playing||$('modal').open||$('peak').textContent!=='−∞ dBFS')meters()},65);
 function populateModes(){
  $('mode').innerHTML='<option value="bin">Binaural · KEMAR</option><option value="st">Estéreo</option><optgroup label="Audífonos">'+Object.keys(layouts).map(n=>'<option value="v'+n+'">'+n+' virtual</option>').join('')+'</optgroup><optgroup label="Salidas físicas">'+Object.keys(layouts).map(n=>'<option value="d'+n+'">'+n+' '+tr('discreto')+'</option>').join('')+'</optgroup><optgroup label="Referencias externas"><option value="dolby">Dolby · WAV</option><option value="apple">Apple · WAV</option></optgroup>';
  $('mode').value=mode
@@ -356,7 +385,7 @@ function references(target){
  modal('Referencias externas','<p>Importa renders estéreo del mismo proyecto, con el mismo inicio. Al cambiar de monitor se conserva el tiempo. Estos archivos se reproducen tal cual con el nivel máster, sin volver a espacializarlos.</p>'+['dolby','apple'].map(n=>'<label>'+(n==='dolby'?'Dolby Renderer':'Apple Renderer')+'<br><input type="file" accept=".wav,audio/wav" id="ref'+n+'"></label><span id="name'+n+'"></span>').join('')+'<p>Los motores de Dolby y Apple no están integrados. El botón de audífonos permite cambiar las referencias.</p>');
  for(let n of ['dolby','apple']){
  $('name'+n).textContent=(n==='apple'?refA:refD)?.name||'Sin archivo';
- $('ref'+n).onchange=async e=>{try{let f=await readFile(e.target.files[0],true);if(n==='apple')refA=f;else refD=f;$('name'+n).textContent=f.name;if(target===n||mode===n){setMode(n);$('modal').close()}}catch(e){$('name'+n).textContent=tr(e.message)}}
+ $('ref'+n).onchange=async e=>{try{let f=await readFile(e.target.files[0],true);if(n==='apple')refA=f;else refD=f;$('name'+n).textContent=f.name;if(target===n||mode===n){setMode(n);Windows.dismiss()}}catch(e){$('name'+n).textContent=tr(e.message)}}
  }
 }
 $('refs').onclick=()=>references();
@@ -385,15 +414,15 @@ $('files').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault();if(!$('modal').open)addFiles([...e.dataTransfer.files])};
 $('session').onclick=()=>{
  modal(tr('Sesión')+(isDemo?' · Demo':''),'<p>'+(isDemo?'La primera importación sustituye las pistas de demostración.':'Las pistas se conservan mientras la página siga abierta.')+'</p><button id="all">Seleccionar todas</button><button id="restore">Restablecer ajustes</button><button id="empty">Vaciar sesión</button><button id="demo">Cargar demo</button><button id="elevationTest">Prueba de elevación</button><button id="levelMenu">Nivel máster y medidores</button><button id="guide">Guía del mezclador</button>');
- $('all').onclick=()=>{$('modal').close();multi=true;pressed($('multi'),true);selected=new Set(stems);$('showInspect').hidden=true;refresh()};
- $('restore').onclick=()=>{$('modal').close();remember();for(let s of stems)Object.assign(s,defaults);updateMix();refresh()};
- $('empty').onclick=()=>{$('modal').close();confirmClear([...stems])};
- $('demo').onclick=()=>{if(!stems.length||isDemo||confirm(tr('¿Sustituir la sesión actual por la demo?'))){$('modal').close();demo()}};
- $('levelMenu').onclick=()=>{$('modal').close();$('levels').click()};
+ $('all').onclick=()=>{Windows.dismiss();multi=true;pressed($('multi'),true);selected=new Set(stems);$('showInspect').hidden=true;refresh()};
+ $('restore').onclick=()=>{Windows.dismiss();remember();for(let s of stems)Object.assign(s,defaults);updateMix();refresh()};
+ $('empty').onclick=()=>{confirmClear([...stems])};
+ $('demo').onclick=()=>{if(!stems.length||isDemo||confirm(tr('¿Sustituir la sesión actual por la demo?'))){Windows.dismiss();demo()}};
+ $('levelMenu').onclick=()=>{Windows.dismiss();$('levels').click()};
  $('elevationTest').onclick=()=>{testHeight()};
  $('guide').onclick=()=>{$('help').click()}
 };
-$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.3','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>');
+$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.4','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
 function demo(){
  halt();if(typeof resetMeter==='function'&&window.meterReady){resetMeter();monitorNames=['L','R'];meterChannels()}mode='bin';populateModes();isDemo=true;masterDb=-3;historyStack=[];redoStack=[];
  const rate=48000,duration=16,len=rate*duration;

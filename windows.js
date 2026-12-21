@@ -81,11 +81,10 @@ const Windows=(()=>{
   if(!enabled||dragging){dirty=true;return}
   dirty=false;
   $('menu').setAttribute('aria-expanded',String(!panel.hidden&&!room.hidden));
-  for(const el of [...panes,...fixed])el.removeAttribute('data-covered');
   const W=room.clientWidth,H=room.clientHeight;
   if(W&&H){
    for(const p of fixed)unpark(p);
-   for(const p of panes){unpark(p);clear(p)}
+   for(const p of panes)if(!exits.has(p)){unpark(p);clear(p)}
    let blocks=locks();
    for(const p of sidebar)if(!p.hidden){
     let ok=place(p,blocks,W,H);
@@ -111,14 +110,13 @@ const Windows=(()=>{
      clear(desk);blocks=[];place(desk,blocks,W,H)
     }
    }
-   $('menu').setAttribute('aria-expanded',String(!!panel.offsetWidth));
+   $('menu').setAttribute('aria-expanded',String(!panel.hidden&&!!panel.offsetWidth));
    if(!glassPanel.hidden)positionPopover();
    drawWaves();draw();Optics.schedule()
   }
   if(modal.open)placeDialog();
-  else for(const el of [...panes,...fixed])el.removeAttribute('data-covered');
   for(const el of [...panes,modal,$('showInspect'),$('results'),$('pair')]){
-   const now=!!el.offsetWidth;
+   const now=!el.hidden&&!!el.offsetWidth&&!exits.has(el);
    if(now&&!visible.has(el))reveal(el);
    if(now)visible.add(el);
    else{visible.delete(el);entrances.get(el)?.cancel()}
@@ -129,55 +127,87 @@ const Windows=(()=>{
   if(!enabled||dragging){dirty=true;return}
   if(!frame)frame=requestAnimationFrame(arrange)
  }
+ // Overlays own the top layer. Their only boundary is the viewport.
  function positionPopover(){
   const btn=glassButton.getBoundingClientRect(),bar=glassButton.closest('header').getBoundingClientRect();
   const w=glassPanel.offsetWidth,h=glassPanel.offsetHeight;
-  let x=clamp(Math.round(btn.x-bar.x+(btn.width-w)/2),10,bar.width-w-10),y=Math.round(bar.height/2+32);
-  if(!room.hidden){
-   const off=room.getBoundingClientRect();
-   const blocks=locks().concat(panes.filter(p=>p.offsetWidth).map(p=>pad(box(p))));
-   const b=fit(rect(x,y+bar.y-off.y,w,h),blocks,room.clientWidth,room.clientHeight,[w,h]);
-   if(b){x=b.x;y=b.y+off.y-bar.y}
-  }
-  glassPanel.style.left=x+'px';glassPanel.style.top=y+'px';
-  glassPanel.style.transformOrigin=clamp(btn.left-bar.left-x+btn.width/2,16,w-16)+'px top'
+  const x=clamp(Math.round(btn.x-bar.x+(btn.width-w)/2),10,bar.width-w-10);
+  const y=clamp(Math.round(btn.bottom-bar.top+12),4,innerHeight-bar.top-h-10);
+  glassPanel.style.left=x+'px';glassPanel.style.top=y+'px'
  }
- // Dialogs live in the browser's top layer, so their rectangles are in
- // viewport coordinates. Keep the fixed transport and title bar clear.
- let dialogBlocks=[];
  function placeDialog(){
-  if(!modal.open)return;
+  if(!modal.open||exits.has(modal)||dragging===modal)return;
   clear(modal);
-  const main=(room.hidden?$('pair'):room).getBoundingClientRect();
-  const W=innerWidth,H=innerHeight,top=Math.ceil(main.y+4),bottom=Math.floor(main.bottom-9);
-  const base=box(modal),manual=saved.get(modal);
-  const w=Math.min(W-20,manual?.w||base.w),h=Math.min(bottom-top,manual?.h||base.h);
-  const want=rect(manual?.x??Math.round((W-w)/2),manual?.y??Math.round((top+bottom-h)/2),w,h);
-  const keep=[rect(0,0,W,top),rect(0,bottom,W,H-bottom),rect(0,0,9,H),rect(W-9,0,9,H)];
-  const obstacles=[desk,...sidebar,...fixed].filter(p=>p.offsetWidth);
-  const absolute=p=>{
-   const b=p.getBoundingClientRect();
-   return pad(rect(Math.floor(b.left),Math.floor(b.top),Math.ceil(b.width),Math.ceil(b.height)))
-  };
-  const parked=new Set();
-  function find(){
-   dialogBlocks=keep.concat(obstacles.filter(p=>!parked.has(p)).map(absolute));
-   return fit(want,dialogBlocks,W,H,[Math.min(w,Math.max(260,w*.74)),Math.min(h,Math.max(175,h*.57))],'center')
-  }
-  let B=find();
-  for(const p of [desk,inspector,panel,$('layout'),$('showInspect'),$('tools'),$('hud')]){
-   if(B)break;
-   if(!obstacles.includes(p))continue;
-   parked.add(p);B=find()
-  }
-  for(const p of [desk,...sidebar,...fixed])p.toggleAttribute('data-covered',parked.has(p));
-  if(B)write(modal,B)
+  const manual=!modal.hasAttribute('data-info')&&saved.get(modal);
+  if(!manual)return; // auto margins centre the native dialog
+  const w=Math.min(innerWidth-16,manual.w),h=Math.min(innerHeight-16,manual.h);
+  write(modal,rect(clamp(manual.x,8,innerWidth-w-8),clamp(manual.y,8,innerHeight-h-8),w,h))
  }
+ const exits=new WeakMap(),origins=new WeakMap();
+ let trigger=null,objectPoint=null;
+ function center(el){
+  if(!el?.isConnected||!el.offsetWidth)return;
+  const r=el.getBoundingClientRect();
+  return {x:r.x+r.width/2,y:r.y+r.height/2}
+ }
+ document.addEventListener('click',e=>{
+  const key=e.target.closest?.('button,select');
+  if(key&&!modal.contains(key)&&key.offsetWidth)trigger=key
+ },true);
+ document.addEventListener('pointerdown',e=>{
+  if(e.target===cv||e.target.closest?.('.pick,.sub canvas,#showInspect'))objectPoint={x:e.clientX,y:e.clientY}
+ },true);
+ function origin(el){
+  if(el===panel)return center($('menu'));
+  if(el===desk)return center($('levels'));
+  if(el===glassPanel)return center(glassButton);
+  if(el===inspector)return center($('showInspect'))||objectPoint;
+  if(el===modal)return center(trigger)||origins.get(modal);
+  if(el===$('pair'))return center($('pairTab'));
+  if(el===$('inside'))return center($('collapse'));
+  if(el===$('masterOptions'))return center($('format'));
+  if(el.classList.contains('extra'))return center(el.closest('.track')?.querySelector('.fold'));
+ }
+ function interrupt(el){
+  const a=exits.get(el);
+  if(!a)return;
+  exits.delete(el);a.cancel();el.removeAttribute('data-leaving')
+ }
+ function hide(el,finish){
+  if(exits.has(el))return;
+  entrances.get(el)?.cancel();entrances.delete(el);
+  el.setAttribute('data-leaving','');
+  // Logical visibility can change immediately for layout. The old panel
+  // is kept inert for a few frames to play its return transition.
+  if(reduceMotion.matches||!el.offsetWidth){
+   el.removeAttribute('data-leaving');finish?.();return
+  }
+  const target=el===modal?origins.get(el)||origin(el):origin(el)||origins.get(el);
+  const a=Motion.conceal(el,target);
+  exits.set(el,a);
+  a.onfinish=()=>{
+   if(exits.get(el)!==a)return;
+   interrupt(el);finish?.()
+  }
+ }
+ function openDialog(info){
+  interrupt(modal);saved.delete(modal);clear(modal);
+  modal.toggleAttribute('data-info',!!info);
+  if(!modal.open)modal.showModal();
+  else reveal(modal)
+ }
+ function dismiss(){
+  if(modal.open)hide(modal,()=>{modal.close();visible.delete(modal)})
+ }
+ modal.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
  function reveal(el){
-  entrances.get(el)?.cancel();
-  flash(el);
+  interrupt(el);entrances.get(el)?.cancel();
+  const point=origin(el);
+  if(point)origins.set(el,point);
+  flash(el,true);
   if(reduceMotion.matches)return;
-  if(el!==glassPanel)el.style.transformOrigin=el===panel?'32px 0':el===inspector?'calc(100% - 38px) top':'50% 0';
+  const b=el.getBoundingClientRect();
+  el.style.transformOrigin=point?clamp(point.x-b.left,0,b.width)+'px '+clamp(point.y-b.top,0,b.height)+'px':'50% 0';
   // The tray grows downwards from its top edge. Most of the travel
   // finishes by 200 ms, followed by a small damped correction.
   const a=el.animate([
@@ -189,7 +219,7 @@ const Windows=(()=>{
    {offset:.63,scale:'1.006 1.007',opacity:1},
    {offset:.84,scale:'.999 .999',opacity:1},
    {offset:1,scale:'1',opacity:1}
-  ],{duration:410,easing:'linear'});
+  ],{duration:Motion.timings.open,easing:'linear'});
   entrances.set(el,a);
   a.finished.catch(()=>{}).then(()=>{if(entrances.get(el)===a)entrances.delete(el);Optics.schedule()})
  }
@@ -216,13 +246,13 @@ const Windows=(()=>{
   return blocks.some(q=>overlap(final,q))?prev:final
  }
  function start(e,p,grip,edge){
-  if(dragging||e.button!==0||e.target.closest('button,select,input'))return;
+  if(p.hasAttribute('data-info')||exits.has(p)||dragging||e.button!==0||e.target.closest('button,select,input'))return;
   entrances.get(p)?.finish();
   const id=e.pointerId,ox=e.clientX,oy=e.clientY,base=box(p),dialog=p===modal;
   const {x,y,w,h,r,b}=base;
   const W=dialog?innerWidth:room.clientWidth,H=dialog?innerHeight:room.clientHeight;
   const [minW,minH]=minimum(p,w,h);
-  const blocks=dialog?dialogBlocks:locks().concat(panes.filter(q=>q!==p&&q.offsetWidth).map(q=>pad(box(q))));
+  const blocks=dialog?[]:locks().concat(panes.filter(q=>q!==p&&q.offsetWidth).map(q=>pad(box(q))));
   if(e.shiftKey)edge='move';
   let started=false,prev=base;
   const pressedAt=e.timeStamp;
@@ -274,9 +304,9 @@ const Windows=(()=>{
    const el=edge==='move'?title:document.createElement('div');
    if(el!==title){el.className='grip '+edge;el.dataset.edge=edge;el.setAttribute('aria-hidden','true');p.append(el)}
    el.onpointerdown=e=>start(e,p,el,edge);
-   el.ondblclick=e=>{if(!e.target.closest('button'))reset(p)}
+   el.ondblclick=e=>{if(!p.hasAttribute('data-info')&&!e.target.closest('button'))reset(p)}
   }
-  if(p===modal)p.addEventListener('close',()=>{saved.delete(modal);clear(modal);request()});
+  if(p===modal)p.addEventListener('close',()=>{if(!modal.open){saved.delete(modal);clear(modal);origins.delete(modal);visible.delete(modal)}});
   const ro=new ResizeObserver(()=>{
    if(!p.offsetWidth||p===dragging)return;
    if(p===panel)drawWaves();if(p===inspector)renderPad();
@@ -291,7 +321,7 @@ const Windows=(()=>{
   rail.className='indicator';rail.setAttribute('aria-hidden','true');rail.append(thumb);host.append(rail);
   scroll.classList.add('autoScroll');
   if(scroll===$('pair'))rail.style.position='fixed';
-  let timer,held=false,ratio=0;
+  let timer,waiting,held=false,ratio=0;
   function update(){
    const h=scroll.clientHeight,n=scroll.scrollHeight,hidden=h<10||n<=h+1;
    rail.hidden=hidden;
@@ -305,24 +335,39 @@ const Windows=(()=>{
    rail.style.top=(top+5)+'px';rail.style.height=extent+'px';
    thumb.style.height=size+'px';thumb.style.transform='translateY('+scroll.scrollTop*ratio+'px)'
   }
-  function show(){
-   update();clearTimeout(timer);rail.classList.add('lit');
-   if(!held)timer=setTimeout(()=>rail.classList.remove('lit'),1000)
+  function show(opening=false,user=false){
+   update();clearTimeout(timer);
+   if(opening||user){clearTimeout(waiting);waiting=null}
+   if(opening&&!reduceMotion.matches){
+    rail.classList.remove('lit','hint');
+    // In barra.mov the first glint follows the opening by ~410 ms.
+    waiting=setTimeout(()=>{
+     waiting=null;update();
+     if(rail.hidden||owner.hidden||!owner.offsetWidth)return;
+     rail.classList.add('hint','lit');
+     timer=setTimeout(()=>rail.classList.remove('lit','hint'),Motion.timings.scrollFade+Motion.timings.scrollStay)
+    },Motion.timings.scrollDelay);
+    return
+   }
+   if(waiting||rail.hidden)return;
+   if(user)rail.classList.remove('hint');
+   rail.classList.add('lit');
+   if(!held)timer=setTimeout(()=>rail.classList.remove('lit','hint'),Motion.timings.scrollStay)
   }
-  scroll.addEventListener('scroll',show,{passive:true});
+  scroll.addEventListener('scroll',()=>show(false,true),{passive:true});
   rail.addEventListener('pointerdown',e=>{
    if(e.button||!ratio)return;
-   held=true;show();rail.setPointerCapture(e.pointerId);
+   held=true;show(false,true);rail.setPointerCapture(e.pointerId);
    const y=e.clientY,at=scroll.scrollTop;
    rail.onpointermove=ev=>{scroll.scrollTop=at+(ev.clientY-y)/ratio};
    rail.onlostpointercapture=()=>{held=false;rail.onpointermove=null;show()}
   });
-  rail.addEventListener('pointerenter',show);
-  new ResizeObserver(show).observe(scroll);
+  rail.addEventListener('pointerenter',()=>show(false,true));
+  new ResizeObserver(update).observe(scroll);
   new MutationObserver(update).observe(scroll,{childList:true});
   scrollbars.push({owner,update,show});update()
  }
- function flash(p){for(const bar of scrollbars)if(bar.owner===p)bar.show()}
+ function flash(p,opening=false){for(const bar of scrollbars)if(bar.owner===p)bar.show(opening)}
  function init(){
   for(const p of [...panes,modal])install(p);
   attachScroll($('inside'),inspector,inspector);
@@ -336,7 +381,16 @@ const Windows=(()=>{
     if(m.attributeName==='class'){
      if((m.oldValue||'').split(' ').includes('mini')!==inspector.classList.contains('mini'))changed=true
     }else if((m.oldValue!==null)!==m.target.hasAttribute(m.attributeName)){
+     if(m.target===modal){
+      if(modal.open&&!visible.has(modal)){placeDialog();visible.add(modal);reveal(modal)}
+      else if(!modal.open)visible.delete(modal);
+      continue
+     }
      changed=true;
+     if(panes.includes(m.target)){
+      if(m.target.hidden&&visible.has(m.target))hide(m.target);
+      else if(!m.target.hidden)interrupt(m.target)
+     }
      if(!m.target.hidden&&m.target!==desk&&sidebar.includes(m.target)&&m.target.hasAttribute('data-park'))desk.hidden=true
     }
    }
@@ -347,7 +401,7 @@ const Windows=(()=>{
   }
   // The frame metadata and the list of formats can change dialog height.
   new MutationObserver(()=>{
-   if(modal.open){placeDialog();flash(modal)}
+   if(modal.open&&!exits.has(modal)){placeDialog();if(visible.has(modal))flash(modal)}
   }).observe($('content'),{childList:true});
   modal.addEventListener('change',()=>{if(modal.open&&!dragging){placeDialog();flash(modal)}});
   window.addEventListener('resize',request);
@@ -355,111 +409,8 @@ const Windows=(()=>{
   document.fonts.ready.then(request);
   enabled=true;
   for(const p of [room,...panes,$('showInspect')])if(p.offsetWidth)visible.add(p);
-  arrange();for(const p of panes)flash(p)
+  arrange();for(const p of panes)flash(p,true)
  }
- return {init,reveal,positionPopover,reset,request,arrange,flash,fit,sweep,attachScroll}
+ return {init,reveal,hide,interrupt,openDialog,dismiss,positionPopover,reset,request,arrange,flash,fit,sweep,attachScroll}
 })();
 function resetWindow(p){Windows.reset(p)}
-
-// Keep native selects as the single source of values, including assistive
-// technology, type-ahead and form events. A pointer opens the same choices
-// in a floating menu on browsers with the top-layer Popover API.
-(()=>{
- if(!HTMLElement.prototype.showPopover)return;
- const menu=document.createElement('div'),list=document.createElement('div');
- menu.id='choices';menu.className='glass';menu.setAttribute('popover','manual');
- list.className='choiceList';list.setAttribute('role','listbox');menu.append(list);
- let source=null,press=null,rows=[],typed='',typeTime=0;
- const anchor=select=>select.closest('.language')||select;
- function close(focus=false){
-  if(!source)return;
-  const el=source;source=null;
-  if(menu.matches(':popover-open'))menu.hidePopover();
-  el.setAttribute('aria-expanded','false');el.removeAttribute('aria-controls');
-  if(focus&&el.isConnected)el.focus({preventScroll:true})
- }
- function open(select){
-  if(!select.isConnected||select.disabled)return;
-  if(source===select){close(true);return}
-  close();source=select;rows=[];typed='';
-  (select.closest('dialog')||document.body).append(menu);
-  list.replaceChildren();
-  const label=select.getAttribute('aria-label')||select.labels?.[0]?.firstChild?.textContent.trim()||select.id;
-  list.setAttribute('aria-label',label);
-  select.setAttribute('aria-expanded','true');select.setAttribute('aria-controls',menu.id);
-  let group;
-  for(const opt of select.options){
-   const g=opt.closest('optgroup');
-   if(g&&g!==group){
-    const title=document.createElement('small');title.textContent=g.label;list.append(title)
-   }
-   group=g;
-   const row=document.createElement('button');
-   row.type='button';row.setAttribute('role','option');row.setAttribute('aria-selected',String(opt.selected));row.tabIndex=-1;
-   row.disabled=opt.disabled||!!g?.disabled;
-   row.textContent=opt.label;
-   row.onclick=()=>{
-    const changed=select.selectedIndex!==opt.index;
-    select.selectedIndex=opt.index;close(true);
-    if(changed)for(const key of ['input','change'])select.dispatchEvent(new Event(key,{bubbles:true}))
-   };
-   list.append(row);rows.push(row)
-  }
-  menu.showPopover();
-  const b=anchor(select).getBoundingClientRect(),space=innerHeight-b.bottom-20;
-  const up=space<Math.min(300,list.scrollHeight)&&b.top>space;
-  const w=clamp(Math.max(b.width,select.id==='mode'?232:194),130,innerWidth-24);
-  menu.style.width=w+'px';
-  list.style.maxHeight=Math.min(378,Math.max(93,up?b.top-22:space))+'px';
-  const x=clamp(b.x,12,innerWidth-w-12),y=up?b.top-menu.offsetHeight-8:b.bottom+8;
-  menu.style.left=x+'px';menu.style.top=clamp(y,8,innerHeight-menu.offsetHeight-8)+'px';
-  const current=rows[select.selectedIndex]||rows[0];current?.focus({preventScroll:true});
-  list.scrollTop=current?Math.max(0,current.offsetTop-list.clientHeight/2+current.offsetHeight/2):0;
-  Windows.reveal(menu);
-  menu.style.transformOrigin=clamp(b.x+b.width/2-x,16,w-16)+'px '+(up?'bottom':'top')
- }
- Windows.attachScroll(list,menu,menu);
- document.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;
-  const el=e.target.closest?.('select,.language');
-  const select=el?.matches('select')?el:el?.querySelector('select');
-  if(source&&!menu.contains(e.target)&&source!==select)close();
-  if(!select||select.disabled)return;
-  e.preventDefault();
-  press={select,id:e.pointerId,b:anchor(select).getBoundingClientRect()}
- },true);
- document.addEventListener('mousedown',e=>{if(e.target.closest?.('select,.language'))e.preventDefault()},true);
- document.addEventListener('touchstart',e=>{if(e.target.closest?.('select,.language'))e.preventDefault()},{capture:true,passive:false});
- document.addEventListener('click',e=>{
-  if(e.target.closest?.('select,.language')&&e.detail>0)e.preventDefault()
- },true);
- window.addEventListener('pointerup',e=>{
-  if(press?.id!==e.pointerId)return;
-  const {b,select}=press;press=null;
-  if(e.clientX>=b.x-6&&e.clientX<=b.right+6&&e.clientY>=b.y-8&&e.clientY<=b.bottom+8)open(select)
- },true);
- window.addEventListener('pointercancel',()=>press=null);
- window.addEventListener('blur',()=>{press=null;close()});
- window.addEventListener('resize',()=>close());
- $('modal').addEventListener('close',()=>close());
- document.addEventListener('scroll',e=>{if(source&&e.target!==list&&e.target.contains?.(source))close()},true);
- document.addEventListener('keydown',e=>{
-  if(!source){
-   if(e.target.matches?.('select')&&['Enter',' '].includes(e.key)){e.preventDefault();open(e.target)}
-   return
-  }
-  if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();close(true);return}
-  const items=rows.filter(r=>!r.disabled),i=items.indexOf(document.activeElement);
-  let next;
-  if(e.key==='ArrowDown')next=items[(i+1)%items.length];
-  else if(e.key==='ArrowUp')next=items[(i-1+items.length)%items.length];
-  else if(e.key==='Home')next=items[0];
-  else if(e.key==='End')next=items.at(-1);
-  else if(e.key.length===1&&e.key!==' '&&!e.ctrlKey&&!e.metaKey){
-   const t=performance.now();
-   typed=(t-typeTime<650?typed:'')+e.key.toLowerCase();typeTime=t;
-   next=items.find(r=>r.textContent.toLowerCase().startsWith(typed))
-  }else return;
-  e.preventDefault();next?.focus()
- },true)
-})();

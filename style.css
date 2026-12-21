@@ -6,7 +6,7 @@ body{margin:0;height:100dvh;overflow:hidden;display:grid;grid-template-rows:var(
 canvas{display:block}
 button,input,select{font:inherit;color:inherit;accent-color:var(--a);letter-spacing:inherit}
 button,select{cursor:pointer;touch-action:manipulation}
-button{display:inline-flex;justify-content:center;align-items:center;min-height:34px;border:0;border-radius:30px;background:none;gap:7px;font-weight:500;padding:0 12px;white-space:nowrap;transition:background-color .16s,box-shadow .2s,color .14s}
+button{display:inline-flex;justify-content:center;align-items:center;min-height:34px;border:0;border-radius:30px;background:none;gap:7px;font-weight:500;padding:0 12px;white-space:nowrap;transition:background-color var(--time-tint) var(--color-curve),box-shadow .2s,color var(--time-tint) var(--color-curve)}
 svg{flex:none}button:not(.hasText):has(svg:only-child):not(.pick){padding-inline:0;width:34px}button:disabled{opacity:.32;cursor:default}
 :focus-visible{outline:3px solid #0086ff99;outline-offset:1px}
 .bar,footer,.actions,nav,.workspaceTitle,.panelTitle,#dragbar,.sub,#tools,#hud,.transport,.monitor,#editbar,.trackTools,.language{display:flex;align-items:center}
@@ -30,7 +30,7 @@ main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100
  background:var(--coat);
  box-shadow:0 4px 15px #16224112,0 1px 3px #131a2b08,inset 0 .65px 2px #ffffff6b,inset 0 -.5px 1px #ffffff3b;
  -webkit-backdrop-filter:saturate(134%) blur(var(--blur));
- backdrop-filter:saturate(134%) blur(var(--blur)) var(--lens);
+ backdrop-filter:var(--lens) saturate(134%) blur(var(--blur));
  isolation:isolate
 }
 :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{
@@ -477,7 +477,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 #seek::-moz-range-thumb{width:1px}
 #glassPanel,dialog{--tint:calc(.49 + var(--regular-alpha,.31)*.5)}
 .dark #glassPanel,.dark dialog{--tint:calc(.65 + var(--regular-alpha,.31)*.35)}
-.dark :is(#inspector,#trackBody,#meterDesk):has(>.optical:not([hidden])){--muted:#d6d8df;--tint:calc(.2 + var(--regular-alpha)*.8)}
+.dark :is(#inspector,#trackBody,#meterDesk){--muted:#d6d8df;--tint:calc(.2 + var(--regular-alpha)*.8)}
 @media(min-width:800px) and (max-width:959px){
  #showInspect{top:7px;bottom:auto;min-height:40px}
  #inspector,#panel{width:274px}
@@ -616,10 +616,10 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 
 /* Entrance repeats for newly opened controls, including dynamic dialogs. */
 @media(prefers-reduced-motion:no-preference){
- button,input[type=file]{animation:controlIn 280ms ease-in-out}
+ button,input[type=file]{animation:controlIn var(--time-pulse,280ms) var(--color-curve)}
  @keyframes controlIn{
-  0%{scale:.94;animation-timing-function:ease-out}
-  32.142857%{scale:1.07}
+  0%{scale:.94;animation-timing-function:cubic-bezier(.3333,.6667,.6667,1)}
+  32.142857%{scale:var(--pulse-peak,1.07)}
   64.285714%{scale:.989}
   100%{scale:1}
  }
@@ -674,7 +674,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  content:"";position:absolute;inset:auto;pointer-events:none;width:var(--target);height:var(--target);
  border-radius:50%;opacity:0;z-index:-1;background:#fff
 }
-.transport :is(#stop,#play).tapped:before{animation:transportPulse .415s both}
+.transport :is(#stop,#play).tapped:before{animation:transportPulse var(--time-contact) both}
 @keyframes transportPulse{
  0%{opacity:0;transform:scale(.75)}
  17%{opacity:.31;transform:scale(1.07)}
@@ -722,7 +722,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 @media(max-width:620px){#meterDesk{height:min(495px,96%)}}
 .autoScroll{scrollbar-width:none!important}
 .autoScroll::-webkit-scrollbar{display:none;width:0;height:0}
-.indicator{position:absolute;right:0;width:12px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity .29s ease-out}
+.indicator{position:absolute;right:0;width:12px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity var(--time-scrollOut) ease-out}
 .indicator i{display:block;border-radius:20px;background:currentColor;width:3px;margin:0 auto;pointer-events:auto;touch-action:none;cursor:grab}
 .indicator.lit{opacity:.38;transition-duration:.11s}
 .indicator:active i{cursor:grabbing}
@@ -734,42 +734,24 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  html[data-blending=scene] body,html[data-blending=scene] body *:not(#theme){transition:none!important}
  html[data-blending=scene] #theme{view-transition-name:appearance-key}
  html[data-blending=scene]::view-transition{pointer-events:none}
- html[data-blending=scene]::view-transition-group(*){animation-duration:.485s;animation-timing-function:var(--theme-curve)}
+ html[data-blending=scene]::view-transition-group(*){animation-duration:var(--time-theme);animation-timing-function:var(--theme-curve)}
  html[data-blending=scene]::view-transition-old(root){animation:none;mix-blend-mode:normal;opacity:1}
- html[data-blending=scene]::view-transition-new(root){mix-blend-mode:normal;animation:newSurface .485s var(--theme-curve) both}
+ html[data-blending=scene]::view-transition-new(root){mix-blend-mode:normal;animation:newSurface var(--time-theme) var(--theme-curve) both}
  html[data-blending=scene]::view-transition-old(appearance-key){opacity:0;animation:none}
  html[data-blending=scene]::view-transition-new(appearance-key){animation:none;mix-blend-mode:normal}
  html[data-blending=colors] body,html[data-blending=colors] body *:not(#theme,.oldCanvas){
   transition-property:color,background-color,box-shadow,border-color,stroke,fill;
-  transition-timing-function:var(--theme-curve);transition-duration:.485s
+  transition-timing-function:var(--theme-curve);transition-duration:var(--time-theme)
  }
 }
-#choices{
- --radius:22px;--blur:calc(var(--regular-blur) + 8px);--tint:calc(.49 + var(--regular-alpha)*.5);
- position:fixed;inset:auto;margin:0;padding:5px;overflow:hidden;color:var(--ink);font:inherit;
- background:var(--coat);box-shadow:0 6px 30px #0c121f26,0 1px 4px #1011120a
-}
-#choices .choiceList{padding:2px;overflow:auto;overscroll-behavior:contain;min-width:0}
-#choices .choiceList button{
- width:100%;min-height:39px;height:auto;padding:7px 12px 7px 31px;border-radius:15px;font-size:14px;
- position:relative;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.3;
- touch-action:pan-y
-}
-#choices button[aria-selected=true]{color:var(--a);background:#0086ff14;font-weight:600}
-#choices button[aria-selected=true]:before{
- position:absolute;content:'';left:12px;width:10px;height:5px;
- border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-2px)
-}
-#choices button:focus-visible{outline-offset:-3px}
-#choices small{display:block;position:relative;margin:6px 10px 2px;padding:7px 4px 3px;color:var(--muted);border-top:1px solid var(--line);font-size:12px}
 #panel #add2,#menu,#showInspect{background:var(--coat)}
 #panel #add2.held,#menu.held,#showInspect.held{--tint:.8}
-.language,#mode,select{touch-action:none}
+.language,#mode,select,#content select{touch-action:manipulation}
 @media(prefers-reduced-transparency:reduce){
- #choices,#panel #add2,#menu,#showInspect{background:#f5f5f7}
- .dark :is(#choices,#panel #add2,#menu,#showInspect){background:#262628}
+ #panel #add2,#menu,#showInspect{background:#f5f5f7}
+ .dark :is(#panel #add2,#menu,#showInspect){background:#262628}
 }
-[data-covered]{visibility:hidden;pointer-events:none}
+
 #content{min-height:0;grid-auto-rows:max-content;align-content:start}
 #modal .panelTitle{min-width:0}
 #pair.autoScroll{overflow-y:auto;overflow-x:hidden}
@@ -792,6 +774,106 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  -webkit-mask-image:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--down)),transparent);
  mask-image:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--down)),transparent)
 }
-.autoScroll.underTop:is(#tracks,#inside,#content,.choiceList,.meterBody){--up:11px}
-.autoScroll.underBottom:is(#tracks,#inside,#content,.choiceList,.meterBody){--down:11px}
+.autoScroll.underTop:is(#tracks,#inside,#content,.meterBody){--up:11px}
+.autoScroll.underBottom:is(#tracks,#inside,#content,.meterBody){--down:11px}
 .autoScroll.scrollable :is(.pick,button:not(.fold),select){touch-action:pan-y}
+
+/* Altura de botón rectangular flotante. One rail height per environment. */
+:root{
+ --altura-boton-rectangular-flotante:46px;
+ --margen-inferior-flotante:12px;
+ --color-curve:cubic-bezier(.3333,0,.6667,1);
+}
+@media(max-height:600px){
+ :root{--altura-boton-rectangular-flotante:38px;--margen-inferior-flotante:4px}
+}
+@media(max-width:730px) and (max-height:455px){
+ :root{--altura-boton-rectangular-flotante:35px}
+}
+#room #panel :is(#add2,.language,#language),.bar :is(nav,.actions),#room :is(#hud,#tools,#showInspect){
+ height:var(--altura-boton-rectangular-flotante);min-height:var(--altura-boton-rectangular-flotante)
+}
+.bar :is(nav,.actions),#room :is(#hud,#tools){padding-block:4px}
+.bar :is(nav,.actions) button,#room :is(#hud,#tools) button{
+ height:calc(var(--altura-boton-rectangular-flotante) - 8px);
+ min-height:calc(var(--altura-boton-rectangular-flotante) - 8px)
+}
+#room #panel{height:calc(100% - 3px - var(--margen-inferior-flotante))}
+#room #hud{bottom:var(--margen-inferior-flotante)}
+#room #panel .language{padding:0}
+#room #panel #language{padding-left:calc(var(--inset) + 28px);padding-right:calc(var(--inset) + 22px);background-position:right var(--inset) center;border-radius:inherit}
+@media(max-width:620px) and (min-height:456px){
+ #room #showInspect{bottom:var(--margen-inferior-flotante)}
+}
+/* Leave equal *visible* gaps: the coloured repeat plate is wider than the
+   arrows. Its extra space is reserved, so neither timeline nor hit areas shift. */
+footer .transport{
+ --loop-box:37px;--loop-advance:8px;--loop-cell:52px;--loop-offset:3px;
+ gap:3px;flex:none
+}
+footer .transport #loop{
+ isolation:isolate;padding:0;width:var(--loop-cell)!important;min-width:var(--loop-cell);
+ height:var(--target);min-height:var(--target);margin-left:var(--loop-offset);
+ border-radius:15px;background:transparent;box-shadow:none;
+ transition:color var(--time-tint) var(--color-curve)
+}
+footer .transport #loop::before{
+ content:"";position:absolute;pointer-events:none;z-index:-1;width:var(--loop-box);height:var(--loop-box);
+ border-radius:29%;background-color:transparent;scale:.68;
+ transition:background-color var(--time-tint) var(--color-curve),scale .25s cubic-bezier(.24,.88,.36,1.23)
+}
+footer .transport #loop.on::before{background-color:var(--a);scale:1}
+footer .transport #loop svg{translate:calc(-1 * var(--loop-advance)) 0;transition:translate .25s cubic-bezier(.28,.74,.4,1)}
+footer .transport #loop.on svg{translate:0 0}
+@media(max-width:799px){
+ footer .transport{--loop-box:32px;--loop-advance:7px;--loop-cell:45px;--loop-offset:1px;gap:1px}
+}
+@media(prefers-reduced-motion:reduce){
+ footer .transport #loop,footer .transport #loop::before,footer .transport #loop svg{transition:none}
+}
+
+/* Autonomous overlays. Returning panels release their layout slot at once. */
+#modal[data-info]>.grip{display:none}
+#modal[data-info]>.panelTitle{cursor:default;touch-action:auto}
+#modal{position:fixed;inset:0;margin:auto}
+#modal::backdrop{transition:background-color var(--time-close) linear,backdrop-filter var(--time-close) linear}
+#modal[data-leaving]::backdrop{background-color:transparent;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+#room>aside[hidden][data-leaving]{display:flex!important}
+[data-leaving],[data-leaving] *{pointer-events:none!important}
+.indicator.lit.hint{transition:opacity var(--time-scrollFade) ease-in-out}
+.indicator:not(.lit) i{pointer-events:none}
+@media(prefers-reduced-motion:reduce){
+ .indicator,.indicator.lit,.indicator.lit.hint,#modal::backdrop{transition:none}
+}
+
+/* Óptica de borde → Efecto frosted → contenido → reflejo especular.
+   Blur the composite in one pass, with no separately filtered inner panel. */
+ :root:not([data-solid]) #room :is(.opticalSurface,#panel #add2.opticalSurface,#showInspect.opticalSurface){
+  background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate
+ }
+ .opticalSurface>.optical{z-index:-2}
+ :root:not([data-solid]) .opticalSurface::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:var(--coat);
+  -webkit-backdrop-filter:saturate(134%) blur(var(--blur));
+  backdrop-filter:saturate(134%) blur(var(--blur))
+ }
+ :root:not([data-solid]) .opticalSurface.plainBelow::before{-webkit-backdrop-filter:none;backdrop-filter:none}
+
+@media(prefers-reduced-motion:no-preference){
+ .track,.track .num,.track .pick,.trackTools button,.windowKeys button::before,
+ .meterNav button,#editbar button,#levels #peak{
+  transition:color var(--time-tint) var(--color-curve),background-color var(--time-tint) var(--color-curve)
+ }
+}
+/* Native-resolution WebKit film, with bleed outside the clipping contour. */
+.sceneComposite>.optical{visibility:hidden}
+.sceneFrost{position:absolute;inset:0;z-index:-2;overflow:hidden;border-radius:inherit;pointer-events:none}
+.sceneFrost canvas{
+ position:absolute;left:calc(-1 * var(--bleed));top:calc(-1 * var(--bleed));
+ width:calc(100% + 2 * var(--bleed));height:calc(100% + 2 * var(--bleed));
+ filter:saturate(134%) blur(var(--blur))
+}
+:root:not([data-solid]) .sceneComposite:has(>.sceneFrost:not([hidden]))::before{
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}

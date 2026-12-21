@@ -1,4 +1,6 @@
-# Verificación de Dolby Renderer by astravox
+# Historial de verificación de Dolby Renderer by astravox
+
+Este documento corresponde a la versión 1.3. La revisión visual de la versión 1.4 deja para más adelante las pruebas de audio, archivos y metadatos.
 
 ## Versión 1.3
 

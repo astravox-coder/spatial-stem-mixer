@@ -22,121 +22,92 @@ const whiteObjects=[false,true].map(dark=>{
  }
  ctx.putImageData(im,0,0);return sprite
 });
-function inFront(q,r,x,y){
- return q.depth+Math.sqrt(Math.max(0,r*r-(x-q.x)**2-(y-q.y)**2))/q.k>=listenerDepth(x,y)
-}
-function maskObject(q,r){
- const radius=r+8;
- if(q.depth>=1.4||q.x+radius<bust.left||q.y+radius<bust.top||q.x-radius>bust.left+bust.extent||q.y-radius>bust.top+bust.extent)return true;
- const k=g.getTransform().a,left=Math.floor((q.x-radius)*k),right=Math.ceil((q.x+radius)*k);
- const top=Math.floor((q.y-radius)*k),bottom=Math.ceil((q.y+radius)*k);
- let seen=false,covered=false;
- const mask=new Path2D();
- for(let j=top;j<bottom;j++){
-  const y=(j+.5)/k;let start=-1;
-  for(let i=left;i<=right;i++){
-   const x=(i+.5)/k,front=i<right&&inFront(q,r,x,y);
-   if(front){
-    if(start<0)start=i;
-    if(!seen&&(x-q.x)**2+(y-q.y)**2<r*r)seen=true
-   }else{
-    if(start>=0){mask.rect(start/k,j/k,(i-start)/k,1/k);start=-1}
-    if(i<right)covered=true
-   }
-  }
- }
- if(covered&&seen){q.mask=mask;g.clip(mask)}
- return seen
-}
 function paintOrb(q,r){
  const w=r*160/54;
  g.drawImage(whiteObjects[+darkMode],q.x-w/2,q.y-w/2,w,w)
 }
 
-// Animate only the selection overlay, leaving room geometry, refraction,
-// waveforms and the audio graph untouched between selection frames.
+// Badges and selection rings use a single clock on the transparent overlay.
+// A change of collision slot animates only the offset from the pivot, so a
+// normal orbit or zoom tracks the source without adding camera lag.
 const selectionRings=(()=>{
  const canvas=document.getElementById('rings'),c=canvas.getContext('2d');
- const starts=new Map(),motion=matchMedia('(prefers-reduced-motion: reduce)');
- let frame=0,rings=[],w=0,h=0,pulsing=false;
- function smooth(a){return a*a*(3-2*a)}
- function scale(ms){
-  if(ms<90)return .9+.17*smooth(ms/90);
-  if(ms<180)return 1.07-.081*smooth((ms-90)/90);
-  if(ms<280)return .989+.011*smooth((ms-180)/100);
-  return 1
- }
- function clockForRing(s,now){
+ const starts=new Map(),states=new Map(),{timings:T,reduced}=Motion;
+ let frame=0,rings=[],tags=[],w=0,h=0,pulsing=false;
+ function elapsed(s,now){
   const state=starts.get(s);
-  if(motion.matches){state.peaked=true;state.start=now-280;return 280}
-  // A busy scene may skip over 90 ms. Always paint the peak once and
-  // share its timestamp between the L and R ends of the same track.
-  if(!state.peaked&&now-state.start>=90){
-   state.start=now-90;state.peaked=true
-  }
+  if(reduced.matches||!state)return T.pulse;
+  if(!state.peaked&&now-state.start>=90){state.start=now-90;state.peaked=true}
   return Math.max(0,now-state.start)
+ }
+ function tone(b,t){return Motion.lerp(b.from,b.to,Motion.tone(t-b.tintAt))}
+ const displacement=(b,t)=>Motion.shift(b.dx,b.dy,t-b.moveAt);
+ function bind(target,t){
+  const {s,active,slot,side,q,x,y}=target;
+  let b=states.get(s);
+  if(!b){
+   b={from:0,to:+active,tintAt:t,moveAt:-Infinity,dx:0,dy:0};
+   states.set(s,b)
+  }else{
+   if(b.to!==+active){b.from=tone(b,t);b.to=+active;b.tintAt=t}
+   if(b.slot!==slot||b.side!==side){
+    const old=displacement(b,t);
+    b.dx=b.x-x+old.x;b.dy=b.y-y+old.y;
+    if(b.side===side){b.dx+=q.x-b.q.x;b.dy+=q.y-b.q.y}
+    b.moveAt=t
+   }
+  }
+  return Object.assign(b,target)
  }
  function tick(now){
   frame=0;let moving=false;
   c.clearRect(0,0,w,h);
   for(const {q,clip} of rings){
-   const ms=clockForRing(q.s,now);
-   if(ms<280)moving=true;
-   c.save();
-   if(q.mask)c.clip(q.mask);
-   if(clip)for(const hole of clip)c.clip(hole,'evenodd');
+   const ms=elapsed(q.s,now);
+   if(ms<T.pulse)moving=true;
+   c.save();Depth.apply(c,clip);
    c.globalAlpha=Math.min(.4+ms/100,1)*(audible(q.s)?1:.57);
-   c.beginPath();c.arc(q.x,q.y,(q.radius+4.3)*scale(ms),0,Math.PI*2);
+   c.beginPath();c.arc(q.x,q.y,(q.radius+4.3)*Motion.pulseScale(ms,.9),0,Math.PI*2);
    c.strokeStyle='#0086ff';c.lineWidth=1.55;c.stroke();c.restore()
+  }
+  for(const b of tags){
+   const u=displacement(b,now),x=b.x+u.x,y=b.y+u.y;
+   const ms=elapsed(b.s,now),scale=Motion.pulseScale(ms),color=tone(b,now);
+   if(u.moving||ms<T.pulse||color!==b.to&&!reduced.matches)moving=true;
+   c.save();
+   const clip=Depth.mask(Depth.rect({x,y},30,24),b.q.depth);
+   Depth.apply(c,clip);
+   c.translate(x,y);c.scale(scale*u.sx,scale*u.sy);c.translate(-x,-y);
+   badge(c,x,y,b.label,color,b.compact);
+   c.restore()
   }
   if(moving)frame=requestAnimationFrame(tick);
   else if(pulsing&&typeof Optics!=='undefined')Optics.schedule(true);
   pulsing=moving
  }
- function update(objects){
+ function update(objects,targets){
   if(frame)cancelAnimationFrame(frame);
   const now=performance.now();
   for(const s of starts.keys())if(!selected.has(s))starts.delete(s);
   for(const s of selected)if(!starts.has(s))starts.set(s,{start:now,peaked:false});
+  const visible=new Set(targets.map(b=>b.s));
+  for(const s of states.keys())if(!visible.has(s))states.delete(s);
   [,w,h]=sizeCanvas(canvas);rings=[];
-  for(let i=0;i<objects.length;i++){
-   const q=objects[i];if(!selected.has(q.s))continue;
-   let clip=null;
-   for(let j=i+1;j<objects.length;j++){
-    const next=objects[j];
-    if(Math.hypot(next.x-q.x,next.y-q.y)>q.radius+next.radius+7)continue;
-    const hole=new Path2D();hole.rect(0,0,w,h);
-    hole.moveTo(next.x+next.radius,next.y);
-    hole.arc(next.x,next.y,next.radius,0,2*Math.PI);
-    (clip??=[]).push(hole)
-   }
+  for(const q of objects){
+   if(!selected.has(q.s))continue;
+   const clip=Depth.mask(Depth.rect(q,q.radius+9),q.depth);
    rings.push({q,clip})
   }
+  tags=targets.map(target=>bind(target,now));
   tick(now)
  }
  return {update,repeat:s=>starts.set(s,{start:performance.now(),peaked:false})}
 })();
-// Perspective-correct depth for a point on a projected vertical line.
 function drawDrop(q,base,tint){
- const dx=base.x-q.x,dy=base.y-q.y,length=Math.hypot(dx,dy),steps=Math.ceil(length*1.55);
- g.save();g.setLineDash([2.4,3.7]);g.lineWidth=.87;g.strokeStyle=tint+'98';
- const apart=Math.max(q.x,base.x)<bust.left+bust.extent*.18||Math.min(q.x,base.x)>bust.left+bust.extent*.82||
-   Math.max(q.y,base.y)<bust.top||Math.min(q.y,base.y)>bust.top+bust.extent;
- let start=null;
- if(apart){g.beginPath();g.moveTo(q.x,q.y);g.lineTo(base.x,base.y);g.stroke()}
- else for(let i=0;i<=steps&&steps;i++){
-  const a=i/steps,x=q.x+a*dx,y=q.y+a*dy;
-  const d=(q.depth*q.k*(1-a)+base.depth*base.k*a)/(q.k*(1-a)+base.k*a);
-  const visible=d>=listenerDepth(x,y);
-  if(visible&&start===null)start=a;
-  if((!visible||i===steps)&&start!==null){
-   g.lineDashOffset=start*length;
-   g.beginPath();g.moveTo(q.x+dx*start,q.y+dy*start);g.lineTo(x,y);g.stroke();start=null
-  }
- }
- g.setLineDash([]);
- if(base.depth>=listenerDepth(base.x,base.y)){
-  g.strokeStyle=tint;g.beginPath();g.ellipse(base.x,base.y,3.7,1.1+Math.abs(Math.sin(pitch))*2.4,0,0,pi*2);g.stroke()
- }
- g.restore()
+ g.save();Depth.segment(g,q,base,2);g.setLineDash([2.4,3.7]);
+ path([q,base],null,tint+'98',.87,false);g.restore();
+ billboard(base,base.x,base.y,6,6,()=>{
+  g.strokeStyle=tint;g.lineWidth=.87;g.beginPath();
+  g.ellipse(base.x,base.y,3.7,1.1+Math.abs(Math.sin(pitch))*2.4,0,0,pi*2);g.stroke()
+ })
 }

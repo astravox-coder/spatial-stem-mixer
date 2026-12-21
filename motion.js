@@ -1,0 +1,80 @@
+'use strict';
+// Shared timing, in milliseconds. Canvas and HTML use the same pulse.
+const Motion=(()=>{
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const timings=Object.freeze({
+  pulse:280,contact:415,returnKey:695,returnHold:392,swap:530,finish:33,
+  tint:245,theme:485,open:410,close:110,shift:224,
+  scrollDelay:410,scrollFade:440,scrollStay:960,scrollOut:290
+ });
+ const resistance=Object.freeze({round:4,large:6});
+ const dip=.989,peak=1.07;
+ const clamp01=t=>Math.max(0,Math.min(1,t));
+ const smooth=t=>(t=clamp01(t),t*t*(3-2*t));
+ const lerp=(x,y,z)=>x+(y-x)*z;
+ const tone=(ms,duration=timings.tint)=>reduced.matches?1:smooth(ms/duration);
+ function sample(curve,t){
+  if(t<=curve[0][0])return curve[0][1];
+  for(let i=1;i<curve.length;i++){
+   const [a,u]=curve[i-1],[b,v]=curve[i];
+   if(t<=b)return lerp(u,v,(t-a)/(b-a))
+  }
+  return curve.at(-1)[1]
+ }
+ const downCurve=[[0,0],[16,.06],[33,.39],[50,.65],[68,.82],[84,.967],[112,1.072],[146,1.058],[202,1.01],[255,1]];
+ const upCurve=[[0,1],[32,.94],[64,.73],[98,.52],[142,.31],[187,.146],[242,.04],[305,0],[400,0]];
+ const slider=Object.freeze({downCurve,upCurve});
+ const recoil=[
+   [0,1,1,1],[18,.95,.96,.956],[52,.70,.8,.71],[85,.39,.51,.38],
+   [120,.105,.2,.06],[151,-.05,.036,-.16],[181,-.117,-.018,-.36],
+   [215,-.135,-.02,-.435],[247,-.119,-.014,-.38],[293,-.079,0,-.245],
+   [349,-.013,.008,-.028],[405,.042,0,.106],[444,.035,0,.084],
+   [505,.007,0,.01],[563,-.006,0,-.014],[640,0,0,0]
+  ];
+ function shift(dx,dy,ms){
+  const u=reduced.matches?1:clamp01(ms/timings.shift);
+  if(u>=1)return {x:0,y:0,sx:1,sy:1,moving:false};
+  // Underdamped position and a delayed strain with opposite sign on
+  // recoil. Both settle to zero even if a second collision interrupts.
+  const decay=Math.exp(-5.25*u),a=7.7*u;
+  const f=decay*(Math.cos(a)+.682*Math.sin(a))*(1-u**4);
+  const strain=decay*Math.sin(a)*.235;
+  const x=Math.tanh(Math.abs(dx)/35),y=Math.tanh(Math.abs(dy)/26);
+  return {x:dx*f,y:dy*f,sx:1+strain*(x-y*.45),sy:1+strain*(y-x*.45),moving:true}
+ }
+ const pulseFrames=[[0,1],[90,peak],[180,dip],[timings.pulse,1]];
+ function pulseScale(ms,start=1){
+  if(reduced.matches||ms>=timings.pulse)return 1;
+  if(ms<90)return lerp(start,peak,1-(1-clamp01(ms/90))**2);
+  return ms<180?lerp(peak,dip,smooth((ms-90)/90)):lerp(dip,1,smooth((ms-180)/100))
+ }
+ const pulseKeys=pulseFrames.map(([ms,scale])=>({
+  offset:ms/timings.pulse,scale:String(scale),easing:ms?'cubic-bezier(.3333,0,.6667,1)':'cubic-bezier(.3333,.6667,.6667,1)'
+ }));
+ const pulses=new WeakMap();
+ function pulse(el){
+  if(reduced.matches)return;
+  pulses.get(el)?.cancel();
+  pulses.set(el,el.animate(pulseKeys,{duration:timings.pulse}))
+ }
+ // A contact is independent of a glyph/state transition (e.g. natural end).
+ function contact(el){
+  if(reduced.matches)return;
+  el.classList.remove('tapped');void el.offsetWidth;el.classList.add('tapped')
+ }
+ // Use a point in viewport coordinates. Uniform scale around that point
+ // preserves the rectangle and carries it back into the original trigger.
+ const exitKeys=[[0,1,1],[.15,.866,.67],[.30,.707,.39],[.46,.55,.21],
+  [.61,.40,.095],[.76,.26,.036],[.91,.13,.007],[1,.025,0]]
+  .map(([offset,k,opacity])=>({offset,scale:String(k),opacity}));
+ function conceal(el,point){
+  const r=el.getBoundingClientRect();
+  if(point&&r.width)el.style.transformOrigin=(point.x-r.left)+'px '+(point.y-r.top)+'px';
+  return el.animate(exitKeys,
+   {duration:timings.close,easing:'linear',fill:'both'})
+ }
+ const root=document.documentElement.style;
+ root.setProperty('--pulse-peak',peak);
+ for(const key of ['pulse','contact','theme','tint','scrollFade','scrollOut','close'])root.setProperty('--time-'+key,timings[key]+'ms');
+ return Object.freeze({timings,resistance,slider,recoil,shift,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
+})();

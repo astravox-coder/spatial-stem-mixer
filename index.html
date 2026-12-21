@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e1e5e9">
-<title>Dolby Renderer by astravox · 1.3</title>
+<title>Dolby Renderer by astravox · 1.4</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -29,7 +29,7 @@
 <main id="room">
 <canvas id="space" aria-label="Sala tridimensional. Arrastra para girar, pellizca para acercar."></canvas>
 <canvas id="rings" aria-hidden="true"></canvas>
-<div id="layout"></div><div id="tools" class="glass">
+<div id="layout" hidden></div><div id="tools" class="glass">
 <button id="multi" data-i="multi" title="Selección múltiple" aria-pressed="false"></button>
 <i></i>
 <button data-view="iso" class="on" data-i="box" title="Perspectiva 3D"></button>
@@ -94,7 +94,7 @@
 <div class="monitor"><button data-i="phones" id="refs" title="Cargar referencias Dolby y Apple"></button><div><label for="mode">MONITOREO</label><select id="mode" aria-label="Monitoreo"></select></div></div>
 <button id="levels" title="Medidores y nivel de salida"><canvas id="vu"></canvas><span id="peak">−∞ dB</span></button>
 </footer>
-<dialog id="modal"><div class="panelTitle"><strong id="title"></strong><button data-i="x" id="dismiss" title="Cerrar"></button></div><div id="content"></div></dialog>
+<dialog id="modal" aria-labelledby="title" aria-modal="true"><div class="panelTitle"><strong id="title"></strong><button data-i="x" id="dismiss" title="Cerrar"></button></div><div id="content"></div></dialog>
 <div id="toast" hidden role="status"></div>
-<script src="envelope.js"></script><script src="paging.js"></script><script src="engine.js"></script><script src="batch.js"></script><script src="orbs.js"></script><script src="scene.js"></script><script src="head.js"></script><script src="adm.js"></script><script src="output.js"></script><script src="icons.js"></script><script src="mixer.js"></script><script src="locale.js"></script><script src="pairs.js"></script>
+<script src="motion.js"></script><script src="envelope.js"></script><script src="paging.js"></script><script src="engine.js"></script><script src="batch.js"></script><script src="depth.js"></script><script src="orbs.js"></script><script src="scene.js"></script><script src="head.js"></script><script src="adm.js"></script><script src="output.js"></script><script src="icons.js"></script><script src="mixer.js"></script><script src="locale.js"></script><script src="pairs.js"></script>
 <script src="optics.js"></script><script src="windows.js"></script><script src="glass.js"></script><script src="meter-ui.js"></script><script src="gestures.js"></script></body></html>
