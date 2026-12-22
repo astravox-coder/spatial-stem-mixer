@@ -1,4 +1,4 @@
-# Dolby Renderer by astravox · Recursos de interfaz 1.7
+# Dolby Renderer by astravox · Recursos de interfaz 1.8
 
 Puedes usar los nombres en negrita para pedir un cambio. Por ejemplo, «aplica Rebote 7 % y Fundido de color al icono de monitorización» o «acorta el Cierre al origen».
 
@@ -14,21 +14,25 @@ Puedes usar los nombres en negrita para pedir un cambio. Por ejemplo, «aplica R
 | **Fundido por proximidad** | `Motion.timings.occlude` y `Motion.timings.emerge` | Las etiquetas consultan la profundidad de la cabeza. La salida dura 95 ms y la entrada, 130 ms. |
 | **Anclaje de sonoridad** | `positionMeter` en `windows.js` | Alineación con monitoreo, a 13 px de la barra inferior. En el diseño de dos filas ocupa el ancho del reproductor. |
 | **Margen inferior flotante** | `--margen-inferior-flotante` | Alinea idioma y zoom respecto del transporte en la disposición de escritorio. Se ajusta al espacio disponible. |
-| **Profundidad de la sala** | `Depth.shell`, `Depth.drawShell`, `Depth.wire` y `Depth.trim` | El aro es una franja esférica. Cada punto consulta la profundidad de los sólidos y de las líneas visibles. Se reserva la silueta de las demás esferas. La unión estéreo y la guía vertical se recortan en sus extremos. |
+| **Profundidad de la sala** | `Depth.orb`, `Depth.trace`, `Depth.surface` y `Depth.trim` | La malla, las bocinas y las esferas comparten la profundidad. Las guías terminan en la superficie de las esferas. |
+| **Barra fija** | `pinRail` en `windows.js` | La lista y sus dos botones toman la alineación del botón de menú. Solo la lista cambia de tamaño. |
 | **Centrado de cifras** | `badgeNumber` y `numberMetrics` en `scene.js` | Alinea la parte visible del número en los dos modos de dibujo de las etiquetas. |
 
 ## Gestos y animaciones
 
 | Nombre | Recurso compartido | Comportamiento |
 | --- | --- | --- |
-| **Rebote 7 %** | `Motion.pulse`, `Motion.pulseScale`, `--pulse-peak` | Sube a 107 % a los 90 ms, corrige a 98,9 % y vuelve al 100 % en 280 ms. El número y el aro usan el mismo reloj. |
+| **Cambio de vista** | `Motion.viewpoint` | La cámara sobrepasa brevemente el destino y se estabiliza en 330 ms. |
+| **Seguimiento de esferas** | `sourceMotion.follow` | Interpolación espacial con constante de tiempo de 21 ms. |
+| **Fundido de bocinas** | `advanceSpeakers` | Entrada de 135 ms con rebote simultáneo y salida de 170 ms. |
+| **Rebote 7 %** | `Motion.pulse`, `Motion.pulseScale`, `--pulse-peak` | Sube a 107 % a los 90 ms, corrige a 98,9 % y vuelve al 100 % en 280 ms. Las etiquetas y las bocinas usan la misma curva. |
 | **Resistencia a la tracción** | `Motion.traction` y `Motion.resistance` | Una misma función progresiva sin tope fijo. El valor es 4 para botones circulares, 6 para rectángulos y 18 para el indicador vertical. Un número mayor exige recorrer más distancia. |
 | **Estiramiento por ejes** | `Motion.anchor` y `pose` en `gestures.js` | El centro avanza la mitad del incremento de tamaño sobre cada eje. El lado contrario se ancla a la posición de pulsación y el contenido conserva su orientación. |
 | **Compresión en los extremos** | `Motion.indicator` y `Motion.timings.scrollReturn` | El indicador se alarga al desplazarse. Si sigues tirando en un extremo, se acorta hacia ese margen. Al soltar, recupera su longitud en 410 ms. Admite arrastre, desplazamiento táctil y rueda. |
 | **Retorno elástico** | `Motion.recoil`, `Motion.timings.returnKey` y `returnHold` | Tras el arrastre vuelve al centro en 695 ms. Tras mantenerlo pulsado sin arrastrar, en 392 ms. |
 | **Presión del deslizador** | `Motion.slider.downCurve` y `Motion.slider.upCurve` | Crecimiento, transparencia y recuperación. La posición visible interpola entre valores y la lente sigue los extremos de la barra. |
 | **Desplazamiento con inercia** | `Motion.shift` | Al cambiar de sitio, el número se estira, sobrepasa un poco su destino y se estabiliza en 224 ms. |
-| **Fundido de color** | `Motion.tone`, `--time-tint`, `--color-curve` | Transición de 245 ms para una selección y su etiqueta. El cambio de tema completo conserva su curva propia y dura 485 ms con `--time-theme`. |
+| **Fundido de color** | `Motion.tone`, `--time-tint`, `--color-curve` | Transición de 245 ms para la esfera, sus letras y su etiqueta. El cambio de tema completo conserva su curva propia y dura 485 ms con `--time-theme`. |
 | **Destello de toque** | `Motion.contact` y `transportPulse` | Círculo translúcido de 415 ms, del mismo diámetro en reproducir, pausa y detener. |
 | **Cambio de símbolo** | `animateTransport` y `Motion.timings.swap` | Intercambio de los iconos de reproducción y pausa en 530 ms. Al finalizar sin bucle, la barra permanece llena y el cambio comienza tras unos 33 ms, sin destello. |
 | **Despliegue** | `Windows.reveal` | Entrada desde el origen con estabilización de 410 ms. |
@@ -43,4 +47,4 @@ Los paneles móviles conservan su separación. La ayuda y el ajuste del vidrio s
 
 ## Cabeza de escucha
 
-`decodeHead` en `head.js` lee la escena activa de `HEAD.glb`. `renderHead` usa sus normales y el material gris. `contactShadows` añade sombras locales. El cálculo de luz se actualiza al girar la cámara y se reutiliza mientras la vista permanece fija.
+`decodeHead` en `head.js` lee la escena activa de `HEAD.glb`. `renderHead` usa sus normales y el material gris. El módulo `visual.wasm` añade sombras locales y suaviza el contorno. Su código y la orden de compilación están en `visual.c`. La alternativa de JavaScript utiliza `contactShadows`. El cálculo de luz se actualiza al girar la cámara y se reutiliza mientras la vista permanece fija.

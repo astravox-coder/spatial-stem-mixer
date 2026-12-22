@@ -19,9 +19,7 @@ const Depth=(()=>{
   return [Math.max(0,Math.floor(l*k)),Math.max(0,Math.floor(t*k)),
    Math.min(width,Math.ceil(r*k)),Math.min(height,Math.ceil(b*k))]
  }
- const wires=[];
  function begin(ctx){
-  wires.length=0;
   for(const i of used){pool.push(tiles[i]);tiles[i]=null}
   used.length=0;
   if(pool.length>512)pool.length=512;
@@ -76,7 +74,7 @@ const Depth=(()=>{
  }
  // Convert only occluded scanline runs to holes. This retains vector
  // antialiasing, line dash phase and text shaping on the visible fragments.
- function mask(area,z,write=false){
+ function mask(area,z,write=false,strip=null){
   const [l,t,r,b]=area;
   if(r<=l||b<=t)return null;
   const fixed=typeof z==='number';
@@ -84,10 +82,18 @@ const Depth=(()=>{
   for(let ty=t>>SHIFT;ty<=((b-1)>>SHIFT);ty++)for(let tx=l>>SHIFT;tx<=((r-1)>>SHIFT);tx++){
    let block=tiles[ty*stride+tx];
    if(!write&&(!block||fixed&&block.max<=z))continue;
-   const x0=Math.max(l,tx*B),x1=Math.min(r,(tx+1)*B),y0=Math.max(t,ty*B),y1=Math.min(b,(ty+1)*B);
+   if(strip){
+    const cx=tx*B+B/2,cy=ty*B+B/2;
+    if(Math.abs(strip.u*cx+strip.v*cy+strip.c)>strip.half)continue
+   }
+   const left=Math.max(l,tx*B),right=Math.min(r,(tx+1)*B),y0=Math.max(t,ty*B),y1=Math.min(b,(ty+1)*B);
    for(let y=y0;y<y1;y++){
     const py=(y+.5)/k,off=(y&MASK)*B;
-    let start=-1;
+    let start=-1,x0=left,x1=right;
+    if(strip&&strip.u){
+     const center=-(strip.v*(y+.5)+strip.c)/strip.u;
+     x0=Math.max(left,Math.floor(center-strip.q));x1=Math.min(right,Math.ceil(center+strip.q))
+    }
     for(let x=x0;x<x1;x++){
      const d=fixed?z:z((x+.5)/k,py),i=off+(x&MASK);
      const hidden=block&&block.z[i]>d+.00001;
@@ -99,7 +105,7 @@ const Depth=(()=>{
        block.z[i]=d;if(d>block.max)block.max=d
       }
      }
-     if(start>=0&&!holes){holes=new Path2D();holes.rect(0,0,width/k,height/k)}
+     if(start>=0&&!holes){holes=new Path2D();holes.rect((l-2)/k,(t-2)/k,(r-l+4)/k,(b-t+4)/k)}
     }
     if(start>=0)holes.rect(start/k,y/k,(x1-start)/k,1/k)
    }
@@ -108,39 +114,114 @@ const Depth=(()=>{
  }
  function apply(ctx,holes){if(holes)ctx.clip(holes,'evenodd')}
  function segment(ctx,a,b,r){
-  apply(ctx,mask(extent([a,b],r),line(a,b)))
+  const u=a.y-b.y,v=b.x-a.x,c=-k*(u*a.x+v*a.y);
+  const norm=Math.hypot(u,v)*(r*k+1);
+  apply(ctx,mask(extent([a,b],r),line(a,b),false,{
+   u,v,c,half:norm+(Math.abs(u)+Math.abs(v))*B/2,q:norm/Math.abs(u)
+  }))
  }
  function surface(ctx,pts,solid=false){
   const z=plane(pts[0],pts[1],pts[2]);
   if(!solid){apply(ctx,mask(extent(pts),z));return}
-  const edges=pts.map((a,i)=>{
-   const b=pts[(i+1)%pts.length];
-   return [a.x,a.y,b.x-a.x,b.y-a.y]
-  });
-  apply(ctx,mask(extent(pts),(x,y)=>{
-   let pos=false,neg=false;
-   for(const [x0,y0,u,v] of edges){
-    const cross=u*(y-y0)-v*(x-x0);
-    if(cross>0)pos=true;if(cross<0)neg=true;
-    if(pos&&neg)return NaN
+  // A speaker face is convex. Intersect the scanline with its edges
+  // once, then only touch the interior pixels in each depth tile.
+  const [l,t,r,b]=extent(pts);
+  if(l>=r||t>=b)return;
+  let holes=null;
+  for(let y=t;y<b;y++){
+   const py=(y+.5)/k,off=(y&MASK)*B;
+   let lo=Infinity,hi=-Infinity;
+   for(let i=0;i<pts.length;i++){
+    const a=pts[i],d=pts[(i+1)%pts.length];
+    if((a.y>py)===(d.y>py))continue;
+    const x=(a.x+(d.x-a.x)*(py-a.y)/(d.y-a.y))*k;
+    lo=Math.min(lo,x);hi=Math.max(hi,x)
    }
-   return z(x,y)
-  },true))
+   const end=Math.min(r,Math.ceil(hi-.5));
+   let x=Math.max(l,Math.ceil(lo-.5)),start=-1;
+   while(x<end){
+    const block=tile(x>>SHIFT,y>>SHIFT),stop=Math.min(end,((x>>SHIFT)+1)*B);
+    for(;x<stop;x++){
+     const depth=z((x+.5)/k,py),index=off+(x&MASK);
+     if(block.z[index]>depth+.00001){
+      if(!holes){
+       holes=new Path2D();holes.rect((l-2)/k,(t-2)/k,(r-l+4)/k,(b-t+4)/k)
+      }
+      if(start<0)start=x
+     }else{
+      if(start>=0){holes.rect(start/k,y/k,(x-start)/k,1/k);start=-1}
+      block.z[index]=depth;if(depth>block.max)block.max=depth
+     }
+    }
+   }
+   if(start>=0)holes.rect(start/k,y/k,(end-start)/k,1/k)
+  }
+  apply(ctx,holes)
+ }
+ // Cut vector strokes into visible runs. Visit only tiles touched by
+ // the centreline, then sample the depth of a run at physical pixel pitch.
+ // Dashed or wide joins still use segment() for exact stroke contours.
+ function trace(ctx,a,b){
+  const ax=a.x*k,ay=a.y*k,dx=(b.x-a.x)*k,dy=(b.y-a.y)*k;
+  const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)));
+  if(!n)return;
+  const sx=dx/n,sy=dy/n,d0=a.k*a.depth,dd=(b.k*b.depth-d0)/n,dk=(b.k-a.k)/n;
+  let i=0,visible=true;
+  ctx.moveTo(a.x,a.y);
+  while(i<=n){
+   const x=Math.floor(ax+i*sx),y=Math.floor(ay+i*sy);
+   const tx=x>>SHIFT,ty=y>>SHIFT;
+   const block=x<0||y<0||x>=width||y>=height?null:tiles[ty*stride+tx];
+   const skip=!block||block.max<=Math.min(a.depth,b.depth);
+   const show=skip||block.z[(y&MASK)*B+(x&MASK)]*(a.k+i*dk)<=d0+i*dd+.0001;
+   if(show!==visible){
+    const t=Math.max(i-.5,0);
+    if(show)ctx.moveTo((ax+t*sx)/k,(ay+t*sy)/k);
+    else ctx.lineTo((ax+t*sx)/k,(ay+t*sy)/k);
+    visible=show
+   }
+   if(skip){
+    const endX=sx?((tx+Number(sx>0))*B-ax)/sx:Infinity;
+    const endY=sy?((ty+Number(sy>0))*B-ay)/sy:Infinity;
+    i=Math.max(i+1,Math.ceil(Math.min(endX,endY)))
+   }else i++
+  }
+  if(visible)ctx.lineTo(b.x,b.y)
  }
  function orb(ctx,q,r){
-  let seen=false;
-  const holes=mask(rect(q,r*1.5),(x,y)=>{
-   const v=r*r-(x-q.x)**2-(y-q.y)**2;
-   if(v<0)return NaN;
-   const d=q.depth+Math.sqrt(v)/q.k;
-   if(!seen&&d>=at(x,y))seen=true;
-   return d
-  },true);
-  if(!seen)return false;
-  apply(ctx,holes);
-  // The halo is translucent. It can be clipped but must not write depth.
-  const halo=mask(rect(q,r*1.5),(x,y)=>(x-q.x)**2+(y-q.y)**2>r*r?q.depth:Infinity);
-  apply(ctx,halo);return true
+  // One pass covers the opaque sphere and its translucent glow. Only
+  // the solid region writes depth. Later letters test the finished field.
+  const [l,t,right,bottom]=rect(q,r*1.5),r2=r*r;
+  let seen=false,holes=null;
+  for(let ty=t>>SHIFT;ty<=((bottom-1)>>SHIFT);ty++)for(let tx=l>>SHIFT;tx<=((right-1)>>SHIFT);tx++){
+   let block=tiles[ty*stride+tx];
+   const x0=Math.max(l,tx*B),x1=Math.min(right,(tx+1)*B);
+   const y0=Math.max(t,ty*B),y1=Math.min(bottom,(ty+1)*B);
+   for(let y=y0;y<y1;y++){
+    const row=r2-((y+.5)/k-q.y)**2,off=(y&MASK)*B;
+    if(row<0&&!block)continue;
+    let start=-1;
+    for(let x=x0;x<x1;x++){
+     const v=row-((x+.5)/k-q.x)**2,id=off+(x&MASK);
+     const d=v>=0?q.depth+Math.sqrt(v)/q.k:q.depth;
+     if(block&&block.z[id]>d+.00001){
+      if(!holes){
+       holes=new Path2D();
+       holes.rect((l-2)/k,(t-2)/k,(right-l+4)/k,(bottom-t+4)/k)
+      }
+      if(start<0)start=x;
+      continue
+     }
+     if(start>=0){holes.rect(start/k,y/k,(x-start)/k,1/k);start=-1}
+     if(v<0)continue;
+     seen=true;if(!block)block=tile(tx,ty);
+     block.z[id]=d;if(d>block.max)block.max=d
+    }
+    if(start>=0)holes.rect(start/k,y/k,(x1-start)/k,1/k)
+   }
+  }
+  if(seen)apply(ctx,holes);
+  return seen
  }
  // Clip to the projected endpoint silhouettes before doing the depth
  // test. Reconstruct homogeneous coordinates at both new endpoints.
@@ -154,63 +235,5 @@ const Depth=(()=>{
   }
   return [start?point(start/length):a,end?point(1-end/length):b]
  }
- // Guide fragments have their own depth. They must occlude the selection
- // shell without making a wire an opaque picking surface.
- function wire(a,b,width){
-  const dx=b.x-a.x,dy=b.y-a.y;
-  wires.push({a,b,dx,dy,inv:1/(dx*dx+dy*dy||1),r:width*.5})
- }
- const patch=document.createElement('canvas'),ink=patch.getContext('2d');
- const stroke=1.55;
- function shell(q,objects){
-  const radius=q.radius+4.3,span=radius*1.07+stroke+1;
-  const [l,t,r,b]=rect(q,span),w=r-l,h=b-t;
-  if(w<1||h<1)return null;
-  const image=ink.createImageData(w,h),data=image.data;
-  const nearby=objects.filter(o=>o!==q&&(o.x-q.x)**2+(o.y-q.y)**2<(span+o.radius)**2);
-  const guides=wires.filter(({a,dx,dy,inv,r})=>{
-   const u=clamp(((q.x-a.x)*dx+(q.y-a.y)*dy)*inv,0,1);
-   return (q.x-a.x-dx*u)**2+(q.y-a.y-dy*u)**2<(span+r)**2
-  });
-  // Cache only rays inside the largest swept band. The actual radius,
-  // surface depth and antialias coverage change during the selection pulse.
-  const samples=[],lo=radius*.9-stroke*.5-1/k,hi=radius*1.07+stroke*.5+1/k;
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-   const x=(l+i+.5)/k,y=(t+j+.5)/k,rr=(x-q.x)**2+(y-q.y)**2;
-   if(rr<lo*lo||rr>hi*hi)continue;
-   const solid=at(x,y);
-   if(solid>q.depth)continue;
-   // Preserve adjacent white silhouettes as well as the z test. A
-   // decorative mark must never be mistaken for part of another source.
-   if(solid!==empty&&nearby.some(o=>(o.x-x)**2+(o.y-y)**2<=o.radius**2))continue;
-   const index=4*(j*w+i);
-   data[index+1]=134;data[index+2]=255;
-   let z=empty,cover=0;
-   for(const {a,b,dx,dy,inv,r} of guides){
-    const u=clamp(((x-a.x)*dx+(y-a.y)*dy)*inv,0,1);
-    const d=Math.hypot(x-a.x-u*dx,y-a.y-u*dy);
-    if(d>r+1/k)continue;
-    const s=a.k*(1-u),v=b.k*u,depth=(a.depth*s+b.depth*v)/(s+v);
-    if(depth>z){z=depth;cover=clamp(.5+(r-d)*k,0,1)}
-   }
-   samples.push(index,Math.sqrt(rr),z,cover,solid)
-  }
-  return {q,l,t,w,h,radius,image,samples:new Float32Array(samples)}
- }
- function drawShell(ctx,mesh,scale){
-  const {q,l,t,w,h,radius,image,samples}=mesh;
-  const mid=radius*scale,outer=mid+stroke*.5;
-  // The selection is a thin band of the back hemisphere of a concentric
-  // sphere. Evaluate each ray's z separately, including during the pulse.
-  for(let i=0;i<samples.length;i+=5){
-   const d=samples[i+1],z=q.depth-Math.sqrt(Math.max(0,outer*outer-d*d))/q.k;
-   const coverage=clamp(.5+(stroke*.5-Math.abs(d-mid))*k,0,1);
-   image.data[samples[i]+3]=samples[i+4]>z?0:255*coverage*(samples[i+2]>z?1-samples[i+3]:1)
-  }
-  if(patch.width<w)patch.width=w;
-  if(patch.height<h)patch.height=h;
-  ink.putImageData(image,0,0);
-  ctx.save();ctx.resetTransform();ctx.drawImage(patch,0,0,w,h,l,t,w,h);ctx.restore()
- }
- return Object.freeze({begin,at,visible,rect,extent,line,plane,mask,apply,segment,surface,orb,trim,wire,shell,drawShell})
+ return Object.freeze({begin,at,visible,rect,extent,line,plane,mask,apply,segment,trace,surface,orb,trim})
 })();

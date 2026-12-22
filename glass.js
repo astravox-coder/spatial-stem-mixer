@@ -108,7 +108,7 @@ function switchAppearance(){
 $('theme').onclick=switchAppearance;
 
 applyTheme();
-for(const id of ['plusZoom','minusZoom'])$(id).onclick=()=>{zoom=clamp(zoom*(id==='plusZoom'?1.12:1/1.12),.52,3.8);draw()};
+for(const id of ['plusZoom','minusZoom'])$(id).onclick=()=>{stopFlight();zoom=clamp(zoom*(id==='plusZoom'?1.12:1/1.12),.52,3.8);draw()};
 const glassPanel=$('glassPanel'),glassButton=$('glassButton');
 const reduceMotion=Motion.reduced;
 function glassPopover(open){

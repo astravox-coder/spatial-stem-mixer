@@ -1,12 +1,20 @@
-# Dolby Renderer by astravox · 1.7
+# Dolby Renderer by astravox · 1.8
 
 Proyecto web independiente de astravox, sin afiliación ni certificación de Dolby Laboratories.
 
 Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura 16 s. El primer lote WAV válido sustituye la demo. Las pistas nuevas se suman a la sesión. El audio se procesa en el dispositivo. No se incluyen los programas ni los algoritmos comerciales de Dolby o Apple.
 
-## Cabeza de escucha · 1.7
+## Sala 3D
+
+Elige la vista frontal, cenital o 3/4 para mover la cámara con una transición breve. Arrastra el fondo para tomar el control. El botón de altavoces muestra las bocinas con un rebote del 7 % y las oculta con un fundido. La sala respeta la preferencia del sistema de reducir el movimiento.
+
+La posición de cada esfera sigue el gesto con precisión subpíxel. El suavizado visual no altera los valores del motor de mezcla. Las letras de las paredes se dibujan en negrita con la tipografía de la interfaz.
+
+## Cabeza de escucha · 1.8
 
 La sala carga directamente el archivo `HEAD.glb` suministrado para esta versión. La escena activa del GLB utiliza una malla de 23 957 vértices y 47 362 triángulos. La luz acompaña a la cámara al girar la vista. La superficie proyectada determina las sombras de contacto y la ocultación de los elementos de la sala.
+
+El módulo local `visual.wasm` calcula cuatro muestras por píxel para suavizar los bordes incluso durante el giro. La cabeza comparte los grises fríos de las bocinas. La luz de cámara acentúa los relieves sin proyectar una sombra artificial sobre el piso. Si el navegador no puede ejecutar el módulo, la aplicación utiliza el renderizador de JavaScript.
 
 Los números de pista se desvanecen cuando se acercan a la cabeza desde arriba o abajo y recuperan su opacidad al salir. Los botones circulares y los grupos rectangulares comparten una misma medida vertical. El signo más abre el selector de archivos y el globo abre el selector de idioma del sistema. Las flechas hacia dentro y hacia fuera corresponden a Importar y Exportar.
 
@@ -14,7 +22,7 @@ Los números de pista se desvanecen cuando se acercan a la cabeza desde arriba o
 
 Consulta [Recursos de interfaz](RECURSOS.md) para conocer los nombres de los gestos, sus duraciones y las variables compartidas.
 
-- Los números de pista se centran según el contorno de las cifras. El aro de selección usa la profundidad de la sala. Las líneas estéreo terminan en el contorno de cada esfera.
+- Los números de pista se centran según el contorno de las cifras. La esfera seleccionada cambia gradualmente a azul y sus letras a blanco. A 0° de anchura, L y R comparten la misma esfera. Las líneas estéreo terminan en el contorno de cada esfera.
 - Al finalizar sin bucle, la barra queda llena. La próxima reproducción comienza desde el inicio. Detener vuelve a cero.
 - El botón de ayuda abre una ventana fija. La reproducción puede continuar mientras consultas la guía. El ajuste de vidrio también se abre sobre los paneles.
 - Los menús de idioma, monitoreo y demás selectores pertenecen al sistema. Los controles se pliegan hacia su origen.
@@ -30,9 +38,9 @@ Consulta [Recursos de interfaz](RECURSOS.md) para conocer los nombres de los ges
 Descomprime el ZIP y ejecuta `python3 -m http.server 3000` en la carpeta que contiene index.html. Abre http://localhost:3000. También puedes subir la carpeta completa a un alojamiento HTTPS estático, por ejemplo GitHub Pages. Carga en línea una vez para que el navegador pueda instalar el service worker. En iPadOS usa Safari y «Añadir a pantalla de inicio». Abrir index.html mediante file:// bloquea partes del motor. El sistema operativo controla el segundo plano y la retención de cachés.
 
 - El botón de barra lateral muestra las pistas. El idioma se guarda localmente. «…» abre la sesión, la ayuda y la prueba de elevación. En teléfonos toca el icono del panel para elegir pista.
-- Toca una esfera o una pista. Arrastra el fondo para orbitar, usa la rueda o pellizca para acercar. Arrastra con Mayús para cambiar únicamente la elevación. La vista superior coloca el frente arriba y L a la izquierda. Desde la vista 3D inicial se ve al oyente de frente en espejo, con L a la izquierda de la pantalla. Al orbitar, L y R permanecen en el centro de cada pared. Los aros azules identifican los objetos seleccionados. La retícula, los bordes, las letras, las guías, los enlaces estéreo, los números y los aros se ocultan en las zonas donde pasan por detrás de la cabeza. Los números cambian de posición con una breve transición cuando se cruzan.
+- Toca una esfera o una pista. Arrastra el fondo para orbitar, usa la rueda o pellizca para acercar. Arrastra con Mayús para cambiar únicamente la elevación. La vista superior coloca el frente arriba y L a la izquierda. Desde la vista 3D inicial se ve al oyente de frente en espejo, con L a la izquierda de la pantalla. Al orbitar, L y R permanecen en el centro de cada pared. La retícula, los bordes, las letras, las guías, los enlaces estéreo, los números y las esferas se ocultan en las zonas donde pasan por detrás de la cabeza. Los números cambian de posición con una breve transición cuando se cruzan.
 - El cuadrado punteado activa la selección múltiple. El arrastre desplaza el grupo. Los campos numéricos y el radar aplican valores absolutos. M silencia, S activa solo y LFE envía una copia a −10 dB con paso bajo a 120 Hz en multicanal y en la cama ADM. Deshacer y rehacer incluyen la eliminación de pistas. Usa Ctrl o Cmd + Z y Mayús para rehacer.
-- Mueve la lista de pistas y el inspector desde la cabecera. Arrastra cualquiera de las cuatro esquinas para redimensionar. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Las marcas solo aparecen durante el gesto. Haz doble clic en la cabecera para restaurar posición y tamaño. El círculo dividido de la barra superior cambia el tema claro u oscuro y guarda la preferencia. El inspector y la barra lateral se alternan en pantallas estrechas.
+- La lista de pistas está anclada a la izquierda. Ajusta su tamaño desde la esquina inferior derecha. Añadir e Idioma tienen áreas de pulsación independientes y permanecen en su sitio. Mueve el inspector desde su cabecera y ajusta su tamaño desde cualquiera de sus cuatro esquinas. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Las marcas solo aparecen durante el gesto. Haz doble clic en la cabecera para restaurar posición y tamaño. El círculo dividido de la barra superior cambia el tema claro u oscuro y guarda la preferencia. El inspector y la barra lateral se alternan en pantallas estrechas.
 - Espacio controla la reproducción fuera de los campos y botones. La barra muestra el tiempo transcurrido y restante. Las pistas muestran máximos, mínimos y energía. El icono de auriculares carga referencias externas estéreo ya renderizadas. Para comparar usa el mismo punto de inicio.
 - Para guardar la sesión abre Exportar y guarda el JSON. Incluye valores de mezcla y parámetros de ADM. No contiene audio. Importa los mismos WAV y abre el JSON para restaurar. Las ediciones se pierden al recargar sin guardar.
 - Análisis estima el azimut, la apertura estéreo y la ganancia por mínimos cuadrados. Necesita una fuente y una referencia estéreo alineadas. El ejemplo incorporado recupera −42°. Dos canales no determinan altura, frente o fondo, reverberación ni movimiento.
@@ -62,7 +70,7 @@ Las exportaciones son PCM de 24 bits, sin normalización, limitador ni dither. R
 3. **ADM · BWF / BW64**. Intercambio polar para EBU, sin cama, dbmd ni LFE separado, hasta 144 emisores. Distancia unitaria con atenuación impresa y azimut positivo hacia la izquierda. El EBU ADM Renderer 2.1.0 rechaza las referencias simultáneas a canal y paquete del perfil con cama. Para esa herramienta elige esta variante.
 4. **Binaural, estéreo y PCM** generan mezclas de canales convencionales. Ningún modo codifica JOC, TrueHD, AC-4, MP4 ni DAMF.
 
-PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. La revisión 1.7 se centró en el diseño. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
+PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. La revisión 1.8 se centró en el diseño. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
 
 ## Diseño y atribuciones
 

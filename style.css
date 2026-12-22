@@ -65,20 +65,24 @@ aside.glass,#panel{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);
 #trackBody{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;position:relative}
 #panel.moving{box-shadow:none}
 #panel.moving>:is(.glass){box-shadow:0 9px 24px #0d162328,inset 0 .65px 1px #ffffff40}
-/* One press/drag gesture per key. The system selector itself covers the globe. */
-.rightKeys,.trackKeys{display:flex;align-items:center;gap:var(--key-gap)}
-#panel .trackKeys{justify-content:center;flex:none;pointer-events:none}
-#panel .trackKeys>*{pointer-events:auto}
-#panel .language{cursor:pointer}
-#panel .language>svg{pointer-events:none}
-#panel .language:has(:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
-#panel #language{
+/* The native language picker covers the globe. Every key has its own hit box. */
+.rightKeys{display:flex;align-items:center;gap:var(--key-gap)}
+#panel .panelTitle{cursor:default;touch-action:manipulation}
+#room #panel{left:var(--rail-x,var(--pad));gap:0}
+#room :is(#add2,#languageKey).circleKey.sideKey{
+ position:absolute;left:var(--rail-x,var(--pad));z-index:5
+}
+#room .sideKey[hidden][data-leaving]{display:inline-flex!important}
+#room .language{cursor:pointer}
+#room .language>svg{pointer-events:none}
+#room .language:has(:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
+#room #language{
  position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;
  opacity:0;cursor:pointer;min-width:0;max-width:none;min-height:0;border:0;font-size:16px;
  border-radius:inherit;touch-action:manipulation
 }
 #panel #tracks{padding-bottom:14px}
-#panel .grip.sw,#panel .grip.se{width:20px;height:20px}
+#panel .grip.se{width:20px;height:20px}
 @media(max-height:600px){
  #panel{gap:7px;min-height:min(184px,100%)}
 }
@@ -622,7 +626,7 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  .brand{position:absolute;left:50%;top:9px;transform:translateX(-50%);font-size:14.5px;letter-spacing:-.37px}
  .brand small{display:inline;margin-left:3px;font-size:10.5px}
 }
-#rings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#badges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* Entrance repeats for newly opened controls, including dynamic dialogs. */
 @media(prefers-reduced-motion:no-preference){
@@ -635,21 +639,10 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  }
 }
 
-/* Appearance switch. Keep the touch target separate from the round lens. */
-.actions #theme{position:relative;isolation:isolate;color:#121316}
-.actions #theme:before{
- content:"";position:absolute;width:calc(100% - 4px);aspect-ratio:1;z-index:-1;border-radius:50%;
- background-color:#ffffffe6;box-shadow:0 1px 3px #13152013,inset 0 .55px 1px #fff
-}
-.dark .actions #theme{color:white}
-.dark .actions #theme:before{
- background-color:#ffffff20;box-shadow:0 1px 3px #0002,inset 0 .65px 1px #fffb,inset 0 -.5px 2px #fff3
-}
-.actions #theme.pressing:before{background-color:white}
+/* The appearance glyph shares the toolbar's glass, including when active. */
+.actions #theme,.actions #theme.on{position:relative;color:var(--ink);background:transparent;box-shadow:none}
 @media(prefers-reduced-motion:no-preference){
- .actions #theme{transition:color .19s ease-in,background-color .16s}
- .actions #theme:before{transition:background-color .33s cubic-bezier(.25,.08,.25,1),box-shadow .4s}
- .actions #theme.pressing:before{transition-duration:.1s}
+ .actions #theme{transition:color .19s ease-in}
  body{transition:background-color .44s cubic-bezier(.35,0,.35,1),color .28s}
 }
 
@@ -699,7 +692,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  .transport :is(#stop,#play).tapped:before{animation:none}
 }
 
-/* Clearances are applied to the whole three-piece sidebar. */
+/* Only the track list participates in its anchored resize gesture. */
 [data-park]{display:none!important}
 #room>aside{min-width:0;min-height:0;max-width:100%;max-height:100%}
 
@@ -755,7 +748,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
   transition-timing-function:var(--theme-curve);transition-duration:var(--time-theme)
  }
 }
-#panel #add2,#menu,#showInspect{background:var(--coat)}
+#room #add2,#menu,#showInspect{background:var(--coat)}
 .circleKey.held,#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
 .language,#mode,select,#content select{touch-action:manipulation}
 @media(prefers-reduced-transparency:reduce){
@@ -813,10 +806,10 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  border-radius:50%;margin:0;padding:0;gap:0;color:var(--ink);background:var(--coat)
 }
 .bar .circleKey:is(#add,#export){-webkit-backdrop-filter:none;backdrop-filter:none}
-.bar .circleKey:is(#add,#export) svg,#panel .circleKey svg{
+.bar .circleKey:is(#add,#export) svg,#room .sideKey svg{
  width:min(24px,calc(var(--diametro-boton-flotante) * .56));height:min(24px,calc(var(--diametro-boton-flotante) * .56))
 }
-#panel .circleKey.language svg{width:min(25px,calc(var(--diametro-boton-flotante) * .58));height:min(25px,calc(var(--diametro-boton-flotante) * .58))}
+#room .sideKey.language svg{width:min(25px,calc(var(--diametro-boton-flotante) * .58));height:min(25px,calc(var(--diametro-boton-flotante) * .58))}
 @media(max-width:520px){.bar .actions :is(#theme,#glassButton){min-width:35px;width:35px}}
 @media(max-width:368px){.bar .actions :is(#theme,#glassButton){min-width:30px;width:30px}}
 @media(max-width:335px){.bar .actions :is(#theme,#glassButton){min-width:27px;width:27px}}
@@ -877,7 +870,7 @@ footer .transport #loop.on svg{translate:0 0}
 
 /* Óptica de borde → Efecto frosted → contenido → reflejo especular.
    Blur the composite in one pass, with no separately filtered inner panel. */
- :root:not([data-solid]) #room :is(.opticalSurface,#panel #add2.opticalSurface,#showInspect.opticalSurface){
+ :root:not([data-solid]) #room :is(.opticalSurface,#room #add2.opticalSurface,#showInspect.opticalSurface){
   background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate
  }
  .opticalSurface>.optical{z-index:-2}

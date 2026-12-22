@@ -97,8 +97,8 @@ const Optics=(()=>{
   filter.innerHTML='<feImage width="'+w+'" height="'+h+'" x="0" y="0" preserveAspectRatio="none" href="'+lensTexture(el,w,h)+'" result="rays"/><feDisplacementMap in="SourceGraphic" in2="rays" xChannelSelector="R" yChannelSelector="G" scale="'+power*25.5+'"/>';
   el.style.setProperty('--lens','url(#'+id+')')
  }
- // WebKit also gets the actual room rays. Read the scene once per changed
- // frame and only if a lip intersects it. Dragging uses the same samples.
+ // Keep a full backing sheet only for browsers that composite the frost
+ // here. Other browsers sample small crops under the refractive edges.
  const sheet=document.createElement('canvas'),read=sheet.getContext('2d',{willReadFrequently:true,alpha:false});
  const needsComposite=!('filter' in read);
  // Some WebKit compositors report backdrop support but skip content in
@@ -145,17 +145,26 @@ const Optics=(()=>{
   mask.setAttribute('values','0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 '+(1-a)+' '+a+' 0');
   under=floor;under.setAttribute('data-under-glass','')
  }
- let sceneKey='',source;
- function background(){
-  const w=cv.width,h=cv.height,key=[sceneVersion,w,h,darkMode].join();
-  if(key!==sceneKey){
-   if(sheet.width!==w)sheet.width=w;
-   if(sheet.height!==h)sheet.height=h;
-   read.fillStyle=darkMode?'#191a1c':'#e5e6e8';read.fillRect(0,0,w,h);
-   read.drawImage(cv,0,0);read.drawImage($('rings'),0,0,w,h);
-   source=read.getImageData(0,0,w,h).data;sceneKey=key
+ let sceneKey='';
+ function background(ox,oy,w,h,dx,dy,bounds,pad){
+  const W=cv.width,H=cv.height,base=darkMode?'#191a1c':'#e5e6e8';
+  const l=Math.max(0,Math.floor(Math.max(bounds[0],ox-pad*dx))),
+        t=Math.max(0,Math.floor(Math.max(bounds[1],oy-pad*dy))),
+        r=Math.min(W,Math.ceil(Math.min(bounds[2],ox+(w+pad)*dx))),
+        b=Math.min(H,Math.ceil(Math.min(bounds[3],oy+(h+pad)*dy)));
+  const sw=Math.max(2,r-l),sh=Math.max(2,b-t);
+  const key=[sceneVersion,W,H,darkMode].join();
+  const x=needsComposite?0:l,y=needsComposite?0:t;
+  const width=needsComposite?W:sw,height=needsComposite?H:sh;
+  if(!needsComposite||key!==sceneKey){
+   // Grow in blocks so orbiting never reallocates the sheet each frame.
+   if(needsComposite?sheet.width!==W:sheet.width<width)sheet.width=needsComposite?W:Math.ceil(width/128)*128;
+   if(needsComposite?sheet.height!==H:sheet.height<height)sheet.height=needsComposite?H:Math.ceil(height/128)*128;
+   read.fillStyle=base;read.fillRect(0,0,width,height);
+   for(const layer of [cv,$('badges')])read.drawImage(layer,x,y,width,height,0,0,width,height);
+   sceneKey=key
   }
-  return source
+  return {src:read.getImageData(l-x,t-y,sw,sh).data,sw,sh,l,t}
  }
  // On WebKit, a backdrop on a negative-z pseudo-element can miss the
  // compositor's scene. Feed the same two images to a normal CSS filter
@@ -208,13 +217,22 @@ const Optics=(()=>{
    const r=Math.min(w/2,h/2,parseFloat(getComputedStyle(el).borderRadius)*k);
    L.map=map(w,h,r,k);L.im=ctx.createImageData(w,h);L.strip=Math.ceil(r+1)
   }
-  const mapData=L.map,target=L.im.data,src=background();
-  const sw=cv.width,sh=cv.height,sx=sw/room.width,sy=sh/room.height;
+  const mapData=L.map,target=L.im.data;
+  const sx=cv.width/room.width,sy=cv.height/room.height;
   const ox=x*sx,oy=y*sy,dx=b.width*sx/w,dy=b.height*sy/h;
+  const area=bounds?[bounds[0]*sx,bounds[1]*sy,bounds[2]*sx,bounds[3]*sy]:[0,0,cv.width,cv.height];
+  const margin=power*(profile.width*k+1.5)+2;
+  const {src,sw,sh,l,t}=background(ox,oy,w,h,dx,dy,area,margin);
+  const base=darkMode?[25,26,28]:[229,230,232];
+  const left=(l-ox)/dx-margin,right=(l+sw-ox)/dx+margin;
+  const top=(t-oy)/dy-margin,bottom=(t+sh-oy)/dy+margin;
   const rgb=new Float32Array(3),outside=new Float32Array(3);
   for(let i=0;i<mapData.length;i+=stride){
    const u=mapData[i],v=mapData[i+1],p=4*(v*w+u);
-   const ix=ox+(u+.5)*dx-.5,iy=oy+(v+.5)*dy-.5;
+   if(u<left||u>right||v<top||v>bottom){
+    target[p]=base[0];target[p+1]=base[1];target[p+2]=base[2];target[p+3]=255*mapData[i+4];continue
+   }
+   const ix=ox-l+(u+.5)*dx-.5,iy=oy-t+(v+.5)*dy-.5;
    const du=power*mapData[i+2]*dx,dv=power*mapData[i+3]*dy;
    const X=ix+du,Y=iy+dv;
    const ax=power*mapData[i+6]*dx,ay=power*mapData[i+7]*dy;

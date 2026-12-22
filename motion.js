@@ -3,7 +3,7 @@
 const Motion=(()=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const timings=Object.freeze({
-  pulse:280,contact:415,returnKey:695,returnHold:392,swap:530,finish:33,
+  camera:330,speakerIn:135,speakerOut:170,follow:21,pulse:280,contact:415,returnKey:695,returnHold:392,swap:530,finish:33,
   tint:245,theme:485,open:410,close:110,shift:224,occlude:95,emerge:130,
   scrollReturn:410,scrollDelay:410,scrollFade:440,scrollStay:960,scrollOut:290
  });
@@ -60,6 +60,14 @@ const Motion=(()=>{
   const x=Math.tanh(Math.abs(dx)/35),y=Math.tanh(Math.abs(dy)/26);
   return {x:dx*f,y:dy*f,sx:1+strain*(x-y*.45),sy:1+strain*(y-x*.45),moving:true}
  }
+ // A short, damped camera response. The last two corrections settle at
+ // exactly the preset, independent of screen refresh rate.
+ function viewpoint(t){
+  const u=clamp01(t/timings.camera);
+  if(u===1||reduced.matches)return 1;
+  const a=u*7.7;
+  return 1-Math.exp(-5.88*u)*(Math.cos(a)+5.88/7.7*Math.sin(a))*(1-u**4)
+ }
  const pulseFrames=[[0,1],[90,peak],[180,dip],[timings.pulse,1]];
  function pulseScale(ms,start=1){
   if(reduced.matches||ms>=timings.pulse)return 1;
@@ -94,5 +102,5 @@ const Motion=(()=>{
  const root=document.documentElement.style;
  root.setProperty('--pulse-peak',peak);
  for(const key of ['pulse','contact','theme','tint','scrollFade','scrollOut','close'])root.setProperty('--time-'+key,timings[key]+'ms');
- return Object.freeze({timings,resistance,traction,anchor,indicator,slider,recoil,shift,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
+ return Object.freeze({timings,resistance,traction,anchor,indicator,slider,recoil,shift,viewpoint,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
 })();

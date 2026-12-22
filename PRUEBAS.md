@@ -1,5 +1,13 @@
 # Historial de verificación de Dolby Renderer by astravox
 
+## Versión 1.8 · Sala y controles
+
+- Chromium y WebKit de escritorio con la demo. Se verificaron las tres vistas, la activación y desactivación de las bocinas, la interpolación de posición y color, el fondo transparente del botón de tema oscuro y la generación de profundidad tanto con WebAssembly como con JavaScript.
+- Se comprobó el dibujo de L y R con anchuras de 45°, 22°, 21°, 10°, 3°, 1°, 0,01° y 0°. Se revisó visualmente la marca conjunta a 0°.
+- En Chromium se midió la alineación de la barra y los botones en ocho tamaños entre 320 × 568 y 1366 × 900, incluidos dos apaisados. Se comprobó el anclaje al arrastrar la cabecera y el cambio de tamaño desde la esquina inferior derecha.
+- En Chromium sin interfaz gráfica a 1280 × 820 y densidad 2×, la mediana local de dibujo de la sala y refracción al mover una pista fue de 59,8 ms en la 1.7 y 22,2 ms en la 1.8. Al orbitar con bocinas fue de 80,7 y 28,1 ms respectivamente. Con aumento de 2,8× y bocinas fue de 114,1 y 75,3 ms. Se tomaron 15 muestras por caso tras tres fotogramas de calentamiento. El rendimiento depende del equipo, la escala y el navegador.
+- Se conservó HEAD.glb byte por byte. No se probaron sesiones de carga, audio, importación, exportación ni metadatos en esta revisión visual.
+
 ## Versión 1.7 · Revisión visual
 
 - Se verificó la identidad del archivo HEAD.glb y se revisó su iluminación desde el frente, el lateral y vistas inclinadas.

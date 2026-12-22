@@ -1,39 +1,134 @@
 'use strict';
-// Soft white diffuse material. The opaque core and the low-energy exterior
-// glow are drawn separately so background details cannot show through a ball.
-const whiteObjects=[false,true].map(dark=>{
- const sprite=document.createElement('canvas'),n=160,R=54;
+// Keep screen interpolation separate from mix parameters. Positions stay
+// continuous in room space, even across the -180/180 azimuth boundary.
+const sourceMotion=(()=>{
+ const live=new WeakMap(),blue=[0,134,255];
+ function follow(s,t,k){
+  const active=+selected.has(s);
+  const points=sides(s).map(side=>scenePos(s,side));
+  let state=live.get(s);
+  if(!state){
+   state={points,t,from:active,to:active,at:t-Motion.timings.tint};
+   live.set(s,state)
+  }
+  if(state.to!==active){
+   state.from=Motion.lerp(state.from,state.to,Motion.tone(t-state.at));
+   state.to=active;state.at=t
+  }
+  const mix=Motion.lerp(state.from,state.to,Motion.tone(t-state.at));
+  const dt=clamp(t-state.t,1,34);
+  // A short, frame-rate independent response follows the same motion as
+  // the sliders. Finish within a fraction of one physical display pixel.
+  const a=Motion.reduced.matches?1:-Math.expm1(-dt/Motion.timings.follow);
+  let moving=false;
+  for(let i=0;i<points.length;i++){
+   const b=state.points[i],target=points[i];
+   for(let j=0;j<3;j++){
+    const gap=target[j]-b[j];
+    if(Math.abs(gap)*k<.028||a===1)b[j]=target[j];
+    else{b[j]+=a*gap;moving=true}
+   }
+  }
+  state.t=t;state.mix=mix;state.moving=moving||mix!==active;
+  return state
+ }
+ function color(mix){
+  const base=darkMode?[227,229,235]:[60,68,79];
+  return '#'+base.map((v,i)=>Math.round(Motion.lerp(v,blue[i],mix)).toString(16).padStart(2,'0')).join('')
+ }
+ return {follow,color,point(s,i,side){return live.get(s)?.points[i]||scenePos(s,side)}}
+})();
+ 
+// The two diffuse materials use identical geometry and halo falloff. Cache
+// the texture at rest, and blend only its small footprint during selection.
+const orbMaterials=[false,true].map(dark=>[false,true].map(selected=>{
+ const sprite=document.createElement('canvas'),n=128,R=44;
  sprite.width=sprite.height=n;
  const ctx=sprite.getContext('2d'),im=ctx.createImageData(n,n),rgb=im.data;
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const u=(x-n/2+.5)/R,v=(y-n/2+.5)/R,r=Math.hypot(u,v);
+  const u=(x-n/2+.5)/R,v=(y-n/2+.5)/R,r=Math.sqrt(u*u+v*v);
   const z=Math.sqrt(Math.max(0,1-r*r)),i=(y*n+x)*4;
   const lit=clamp(.5+(-.31*u-.67*v+.675*z)*.5,0,1);
-  const shade=r<=1?26*(1-lit)**1.36:0;
-  rgb[i]=255-shade;rgb[i+1]=255-shade*.95;rgb[i+2]=255-shade*.83;
-  if(r>1){
+  const shade=26*(1-lit)**1.36;
+  if(r<=1){
+   if(selected){
+    rgb[i]=39*lit**10;rgb[i+1]=134-shade*1.1+15*lit**7;rgb[i+2]=255-shade;
+   }else{
+    rgb[i]=255-shade;rgb[i+1]=255-shade*.95;rgb[i+2]=255-shade*.83
+   }
+   rgb[i+3]=255
+  }else{
    const glow=(dark?82:57)*Math.exp(-((r-1)**2)/.063);
    const shadow=dark?0:(23+54*Math.max(0,v))*Math.exp(-((r-1)**2)/.048);
-   rgb[i]=(glow*255+shadow*26)/(glow+shadow);
-   rgb[i+1]=(glow*255+shadow*42)/(glow+shadow);
-   rgb[i+2]=(glow*255+shadow*69)/(glow+shadow);
-   rgb[i+3]=glow+shadow
-  }else rgb[i+3]=255
+   const sum=glow+shadow;
+   rgb[i]=(glow*(selected?0:255)+shadow*26)/sum;
+   rgb[i+1]=(glow*(selected?134:255)+shadow*42)/sum;
+   rgb[i+2]=(glow*255+shadow*69)/sum;rgb[i+3]=sum
+  }
  }
  ctx.putImageData(im,0,0);return sprite
-});
-function paintOrb(q,r){
- const w=r*160/54;
- g.drawImage(whiteObjects[+darkMode],q.x-w/2,q.y-w/2,w,w)
+}));
+const blendOrb=document.createElement('canvas');
+blendOrb.width=blendOrb.height=128;
+const orbCtx=blendOrb.getContext('2d');
+function paintOrb(q,r,mix){
+ const w=r*128/44,colors=orbMaterials[+darkMode];
+ let img=colors[mix===1?1:0];
+ if(mix>0&&mix<1){
+  orbCtx.globalCompositeOperation='copy';orbCtx.globalAlpha=1-mix;orbCtx.drawImage(colors[0],0,0);
+  orbCtx.globalCompositeOperation='lighter';orbCtx.globalAlpha=mix;orbCtx.drawImage(colors[1],0,0);
+  img=blendOrb
+ }
+ g.drawImage(img,q.x-w/2,q.y-w/2,w,w)
 }
-
-// Badges and selection rings use a single clock on the transparent overlay.
+ 
+// Keep both glyphs at narrow widths. Move the ink toward the free half
+// of each sphere as their projected silhouettes merge. At coincident
+// positions the two channels share a compact LR mark.
+function channelLetters(qs,mix,s){
+ const [l,r]=qs;
+ if(!l.seen&&!r.seen)return;
+ const dx=r.x-l.x,dy=r.y-l.y,d=Math.hypot(dx,dy);
+ const radius=Math.min(l.radius,r.radius);
+ const size=clamp(radius*.91,8,12),tight=1-Motion.smooth((d-.3*size)/(size*1.22));
+ const fontSize=Motion.lerp(size,Math.min(size,Math.max(6,radius*.91)),tight);
+ const offset=Math.max(0,(fontSize*.88-d)*.5);
+ let ux=d>.01?dx/d:1,uy=d>.01?dy/d:0;
+ if(d<.6){ux=1;uy=0}
+ const v=Math.round(255*mix);
+ const color='rgb('+v+','+v+','+v+')';
+ const alpha=audible(s)?1:.54;
+ g.save();g.textAlign='center';g.textBaseline='alphabetic';
+ g.fillStyle=color;g.font='700 '+fontSize+'px '+roomFont;
+ const half=fontSize*.363;
+ for(let j=0;j<2;j++){
+  const q=qs[j],other=qs[1-j],dir=j?1:-1;
+  if(!q.seen&&d>other.radius)continue;
+  const x=q.x+dir*ux*offset,y=q.y+dir*uy*offset;
+  // A partner may cover the original centre. The label then belongs
+  // on the nearer surface of this pair, still behind unrelated solids.
+  function front(px,py){
+   let depth=-Infinity;
+   for(const p of qs){
+    const z=p.radius*p.radius-(px-p.x)**2-(py-p.y)**2;
+    if(z>=0)depth=Math.max(depth,p.depth+Math.sqrt(z)/p.k)
+   }
+   return depth
+  }
+  g.save();g.globalAlpha=alpha;
+  Depth.apply(g,Depth.mask(Depth.rect({x,y},fontSize*.52,fontSize*.53),front));
+  g.fillText(j?'R':'L',x,y+half);g.restore()
+ }
+ g.restore()
+}
+ 
+// Number badges keep their own pulse and position animation.
 // A change of collision slot animates only the offset from the pivot, so a
 // normal orbit or zoom tracks the source without adding camera lag.
-const selectionRings=(()=>{
- const canvas=document.getElementById('rings'),c=canvas.getContext('2d');
+const objectBadges=(()=>{
+ const canvas=document.getElementById('badges'),c=canvas.getContext('2d',{willReadFrequently:true});
  const starts=new Map(),states=new Map(),{timings:T,reduced}=Motion;
- let frame=0,rings=[],tags=[],w=0,h=0,pulsing=false;
+ let frame=0,tags=[],w=0,h=0,pulsing=false;
  function elapsed(s,now){
   const state=starts.get(s);
   if(reduced.matches||!state)return T.pulse;
@@ -114,14 +209,6 @@ const selectionRings=(()=>{
  function tick(now){
   frame=0;let moving=false;
   c.clearRect(0,0,w,h);
-  for(const mesh of rings){
-   const {q}=mesh;
-   const ms=elapsed(q.s,now);
-   if(ms<T.pulse)moving=true;
-   c.save();
-   c.globalAlpha=Math.min(.4+ms/100,1)*(audible(q.s)?1:.57);
-   Depth.drawShell(c,mesh,Motion.pulseScale(ms,.9));c.restore()
-  }
   for(const b of tags){
    const u=displacement(b,now),x=b.x+u.x,y=b.y+u.y;
    const ms=elapsed(b.s,now),scale=Motion.pulseScale(ms),color=tone(b,now);
@@ -140,9 +227,8 @@ const selectionRings=(()=>{
   else if(pulsing&&typeof Optics!=='undefined')Optics.schedule(true);
   pulsing=moving
  }
- function update(objects,targets){
+ function update(targets,now){
   if(frame)cancelAnimationFrame(frame);
-  const now=performance.now();
   for(const s of starts.keys())if(!selected.has(s))starts.delete(s);
   for(const s of selected)if(!starts.has(s))starts.set(s,{start:now,peaked:false});
   const visible=new Set(targets.map(b=>b.s));
@@ -154,12 +240,7 @@ const selectionRings=(()=>{
    b.lost=true;
    if(b.alpha>0)tails.push(b)
   }
-  [,w,h]=sizeCanvas(canvas);rings=[];
-  for(const q of objects){
-   if(!selected.has(q.s))continue;
-   const mesh=Depth.shell(q,objects);
-   if(mesh)rings.push(mesh)
-  }
+  [,w,h]=sizeCanvas(canvas,false);
   tags=targets.map(target=>bind(target,now)).concat(tails);
   tick(now)
  }

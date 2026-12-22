@@ -3,7 +3,8 @@
 // preferred placement, not a size temporarily imposed by a small viewport.
 const Windows=(()=>{
  const room=$('room'),panel=$('panel'),inspector=$('inspector'),desk=$('meterDesk'),modal=$('modal');
- const sidebar=[panel,inspector],panes=[...sidebar,desk];
+ const railKeys=[$('add2'),$('languageKey')],panes=[panel,...railKeys,inspector,desk];
+ const header=$('menu').closest('header');
  const player=document.querySelector('footer'),monitor=player.querySelector('.monitor');
  const fixed=[$('tools'),$('layout'),$('hud'),$('showInspect')];
  const saved=new Map(),entrances=new Map(),visible=new Set(),scrollbars=[];
@@ -18,10 +19,58 @@ const Windows=(()=>{
   return rect(x,y,Math.ceil(b.right-a.x)-x,Math.ceil(b.bottom-a.y)-y)
  }
  function pad(b,d=gap){return rect(b.x-d,b.y-d,b.w+2*d,b.h+2*d)}
- function locks(){return fixed.filter(p=>p.offsetWidth&&!p.hasAttribute('data-park')).map(p=>pad(inRoom(p)))}
+ function locks(except){
+  const blocks=fixed.filter(p=>p.offsetWidth&&!p.hasAttribute('data-park')).map(p=>pad(inRoom(p)));
+  for(const p of [panel,...railKeys,inspector]){
+   if(p!==except&&!p.hidden&&p.offsetWidth&&!exits.has(p))blocks.push(pad(box(p)))
+  }
+  return blocks
+ }
+ // Anchor to the unscaled left tangent of the sidebar toggle, even as it
+ // springs. Independent controls reserve only their own circular footprints.
+ function pinRail(W,H){
+  if(panel.hidden||exits.has(panel))return;
+  const x=parseFloat(getComputedStyle(header).paddingLeft);
+  room.style.setProperty('--rail-x',x+'px');
+  const d=$('menu').offsetWidth,margin=parseFloat(getComputedStyle(room).getPropertyValue('--margen-inferior-flotante'));
+  const left=Math.floor(x),maxWidth=Math.max(0,W-2*x),old=saved.get(panel);
+  panel.style.width='';panel.style.maxWidth=maxWidth+'px';
+  const w=Math.min(maxWidth,old?.w||panel.offsetWidth);
+  let top=3,limit=H-margin;
+  for(const c of fixed){
+   if(!c.offsetWidth||c.hasAttribute('data-park'))continue;
+   const b=pad(inRoom(c));
+   if(b.x>=x+w||b.r<=left)continue;
+   if(b.y<H*.48)top=Math.max(top,b.b);
+   else if(b.x<x+d)limit=Math.min(limit,b.y)
+  }
+  // In very short landscape windows, retain at least the title and a
+  // scrollable row. Let the camera controls use the other side if needed.
+  if(limit-2*(d+gap)-top<104){
+   for(const c of fixed){
+    if(!c.offsetWidth)continue;
+    const r=pad(inRoom(c));
+    if(r.x<x+w&&r.r>left&&(r.y<H*.48||r.x<x+d))park(c)
+   }
+   top=3;limit=H-margin
+  }
+  const keyGap=limit-top<2*d+3*gap+106?Math.max(5,Math.min(gap,(limit-top-2*d-98)/2)):gap;
+  const y2=limit-d,y1=y2-keyGap-d;
+  railKeys[1].style.top=y2+'px';railKeys[0].style.top=y1+'px';
+  const maxH=Math.max(1,y1-keyGap-top);
+  Object.assign(panel.style,{top:top+'px',height:Math.min(maxH,old?.h||maxH)+'px',width:w+'px'});
+ }
+ function linkRail(){
+  for(const el of railKeys){
+   if(panel.hidden===el.hidden)continue;
+   el.hidden=panel.hidden;
+   if(el.hidden&&visible.has(el))hide(el);
+   else if(!el.hidden)interrupt(el)
+  }
+ }
  function minimum(p,w,h){
   const mw=p===panel?211:p===modal?252:218;
-  const mh=p===panel?(innerHeight>600?225:181):p===modal?165:p.classList.contains('mini')?48:148;
+  const mh=p===panel?126:p===modal?165:p.classList.contains('mini')?48:148;
   return [Math.min(w,mw),Math.min(h,mh)]
  }
  function write(p,B){
@@ -85,21 +134,20 @@ const Windows=(()=>{
   const W=room.clientWidth,H=room.clientHeight;
   if(W&&H){
    for(const p of fixed)unpark(p);
-   for(const p of sidebar)if(!exits.has(p)){unpark(p);clear(p)}
-   let blocks=locks();
-   for(const p of sidebar)if(!p.hidden){
-    let ok=place(p,blocks,W,H);
-    if(!ok){
-     // With a very short landscape viewport, retire the caption and
-     // the camera row only while the editing surface needs their space.
-     for(const f of [$('layout'),$('showInspect'),$('tools'),$('hud')]){
-      if(!f.offsetWidth)continue;
-      park(f);clear(p);blocks=locks();
-      for(const q of sidebar)if(q!==p&&!q.hidden&&q.offsetWidth&&sidebar.indexOf(q)<sidebar.indexOf(p))blocks.push(pad(box(q)));
-      if(place(p,blocks,W,H)){ok=true;break}
+   linkRail();pinRail(W,H);
+   if(!exits.has(inspector)){
+    unpark(inspector);clear(inspector);
+    if(!inspector.hidden){
+     let ok=place(inspector,locks(inspector),W,H);
+     if(!ok){
+      for(const f of [$('layout'),$('showInspect'),$('tools'),$('hud')]){
+       if(!f.offsetWidth)continue;
+       park(f);clear(inspector);
+       if(place(inspector,locks(inspector),W,H)){ok=true;break}
+      }
      }
+     if(!ok)park(inspector)
     }
-    if(!ok){park(p===panel?inspector:panel);clear(p);blocks=locks();place(p,blocks,W,H)}
    }
    $('menu').setAttribute('aria-expanded',String(!panel.hidden&&!!panel.offsetWidth));
    if(!glassPanel.hidden)positionPopover();
@@ -165,7 +213,7 @@ const Windows=(()=>{
   if(e.target===cv||e.target.closest?.('.pick,.sub canvas,#showInspect'))objectPoint={x:e.clientX,y:e.clientY}
  },true);
  function origin(el){
-  if(el===panel)return center($('menu'));
+  if(el===panel||railKeys.includes(el))return center($('menu'));
   if(el===desk)return center($('levels'));
   if(el===glassPanel)return center(glassButton);
   if(el===inspector)return center($('showInspect'))||objectPoint;
@@ -259,8 +307,8 @@ const Windows=(()=>{
   const {x,y,w,h,r,b}=base;
   const W=dialog?innerWidth:room.clientWidth,H=dialog?innerHeight:room.clientHeight;
   const [minW,minH]=minimum(p,w,h);
-  const blocks=dialog?[]:locks().concat(sidebar.filter(q=>q!==p&&q.offsetWidth).map(q=>pad(box(q))));
-  if(e.shiftKey)edge='move';
+  const blocks=dialog?[]:locks(p);
+  if(p!==panel&&e.shiftKey)edge='move';
   let started=false,prev=base;
   const pressedAt=e.timeStamp;
   grip.setPointerCapture(id);dragging=p;
@@ -269,9 +317,9 @@ const Windows=(()=>{
    const dx=Math.round(ev.clientX-ox),dy=Math.round(ev.clientY-oy);
    if(!started&&Math.hypot(dx,dy)<2)return;
    if(!started){
-    if(ev.timeStamp-pressedAt>=380)edge='move';
+    if(p!==panel&&ev.timeStamp-pressedAt>=380)edge='move';
     started=true;p.classList.add('moving');p.dataset.dragging=edge;
-    write(p,base)
+    if(p!==panel)write(p,base)
    }
    let want;
    if(edge==='move')want=rect(clamp(x+dx,0,W-w),clamp(y+dy,0,H-h),w,h);
@@ -283,7 +331,9 @@ const Windows=(()=>{
    }
    const next=sweep(prev,want,blocks,W,H,edge);
    if(next.x===prev.x&&next.y===prev.y&&next.w===prev.w&&next.h===prev.h)return;
-   write(p,next);prev=next;Optics.schedule();
+   if(p===panel){p.style.width=next.w+'px';p.style.height=next.h+'px'}
+   else write(p,next);
+   prev=next;Optics.schedule();
    if(edge!=='move'){if(p===inspector)renderPad();if(p===panel)drawWaves()}
   }
   function end(ev){
@@ -296,7 +346,7 @@ const Windows=(()=>{
    if(started){
     const B=box(p);
     if(p===inspector&&p.classList.contains('mini'))B.h=saved.get(p)?.h|| Math.max(148,room.clientHeight-13);
-    saved.set(p,B);draw();Optics.schedule()
+    saved.set(p,B);if(p===panel)request();draw();Optics.schedule()
    }
    if(dirty)request()
   }
@@ -307,7 +357,8 @@ const Windows=(()=>{
  function install(p){
   p.querySelector('.grip')?.remove();
   const title=p.querySelector('.panelTitle,#dragbar');
-  for(const edge of ['move','nw','ne','sw','se']){
+  if(p===panel)title.ondblclick=e=>{if(!e.target.closest('button'))reset(panel)};
+  for(const edge of p===panel?['se']:['move','nw','ne','sw','se']){
    const el=edge==='move'?title:document.createElement('div');
    if(el!==title){el.className='grip '+edge;el.dataset.edge=edge;el.setAttribute('aria-hidden','true');p.append(el)}
    el.onpointerdown=e=>start(e,p,el,edge);
@@ -454,7 +505,8 @@ const Windows=(()=>{
  }
  function flash(p,opening=false){for(const bar of scrollbars)if(bar.owner===p)bar.show(opening)}
  function init(){
-  for(const p of [...sidebar,modal])install(p);
+  linkRail();
+  for(const p of [panel,inspector,modal])install(p);
   const pin=new ResizeObserver(positionMeter);
   for(const el of [player,monitor,$('levels')])pin.observe(el);
   attachScroll($('inside'),inspector,inspector);
@@ -490,7 +542,7 @@ const Windows=(()=>{
    }
    if(changed)arrange()
   });
-  for(const el of [room,...panes,$('showInspect'),$('results'),modal]){
+  for(const el of [room,panel,inspector,desk,$('showInspect'),$('results'),modal]){
    watch.observe(el,{attributes:true,attributeOldValue:true,attributeFilter:el===inspector?['hidden','class']:['hidden','open']})
   }
   // The frame metadata and the list of formats can change dialog height.
@@ -499,7 +551,8 @@ const Windows=(()=>{
   }).observe($('content'),{childList:true});
   modal.addEventListener('change',()=>{if(modal.open&&!dragging){placeDialog();flash(modal)}});
   window.addEventListener('resize',request);
-  new ResizeObserver(request).observe(room);
+  const resizer=new ResizeObserver(request);
+  for(const el of [room,header,$('menu')])resizer.observe(el);
   document.fonts.ready.then(request);
   enabled=true;
   for(const p of [room,...panes,$('showInspect')])if(p.offsetWidth)visible.add(p);

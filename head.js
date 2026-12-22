@@ -44,11 +44,66 @@ function decodeHead(buffer){
   gloss:Math.max(4,3/(material.roughnessFactor**4))}
 }
 
+// All shades come from the same cool neutrals as the speaker cabinets.
+// Keep a single lookup table for both the fast path and the JS fallback.
+const speakerShades=['#52606e','#e1e7eb','#808b98','#808b98','#a7b2be','#a7b2be'];
+const headColors=(()=>{
+ const stops=[[0,'#00050b'],[36,'#1e242c'],[94,speakerShades[0]],[139,speakerShades[2]],
+  [177,speakerShades[4]],[231,speakerShades[1]],[255,'#f8fbff']];
+ const rgb=new Uint32Array(256);
+ for(let i=1;i<stops.length;i++){
+  const [lo,a]=stops[i-1],[hi,b]=stops[i];
+  for(let j=lo;j<=hi;j++)for(let c=0;c<3;c++){
+   const x=parseInt(a.slice(1+2*c,3+2*c),16),y=parseInt(b.slice(1+2*c,3+2*c),16);
+   rgb[j]|=Math.round(x+(y-x)*(j-lo)/(hi-lo))<<(8*c)
+  }
+ }
+ return rgb
+})();
+ 
+// Project directly into persistent buffers. Only the projected pixels and
+// depth are exposed to the canvas and the shared room depth test.
+async function headAccelerator(mesh){
+ const file=await fetch(new URL('visual.wasm',document.baseURI));
+ if(!file.ok)throw Error('visual.wasm');
+ const {instance}=await WebAssembly.instantiate(await file.arrayBuffer(),{});
+ const {base,memory,render}=instance.exports;
+ let address=base();
+ function reserve(size){
+  const p=address;address+=size;
+  if(address>memory.buffer.byteLength)memory.grow(Math.ceil((address-memory.buffer.byteLength)/65536));
+  return p
+ }
+ function copy(data,Type){
+  const p=reserve(data.length*4);
+  new Type(memory.buffer,p,data.length).set(data);return p
+ }
+ const V=copy(mesh.vertices,Float32Array),N=copy(mesh.normals,Float32Array);
+ const I=copy(mesh.indices,Uint32Array),colors=copy(headColors,Uint32Array);
+ const count=mesh.vertices.length/3,coords=reserve(16*count),work=address;
+ let width=0,samples,depths,pixels;
+ return (ctx,n,span,co,si,cp,sp,x,y,z,mirror)=>{
+  if(n!==width){
+   address=work;
+   samples=reserve(16*n*n);depths=reserve(4*n*n);pixels=reserve(4*n*n);
+   headLayer.depths=new Float32Array(memory.buffer,depths,n*n);
+   headLayer.image=new ImageData(new Uint8ClampedArray(memory.buffer,pixels,4*n*n),n,n);
+   width=n
+  }
+  render(V,N,I,count,mesh.indices.length,coords,samples,depths,pixels,colors,n,span,co,si,
+   cp,sp,x,y,z,302*mesh.albedo,mirror);
+  ctx.putImageData(headLayer.image,0,0)
+ }
+}
+ 
 async function loadHead(){
  try{
   const file=await fetch(new URL('HEAD.glb',document.baseURI));
   if(!file.ok)throw Error('HEAD.glb · '+file.status);
   headLayer.mesh=decodeHead(await file.arrayBuffer());
+  headAccelerator(headLayer.mesh).then(paint=>{
+   headLayer.fast=paint;headLayer.key=null;draw()
+  }).catch(()=>{ /* The JS renderer also works if WASM is disabled. */ });
   draw()
  }catch(error){
   console.error(error);
@@ -77,7 +132,8 @@ function contactShadows(data,z,n,scale){
    occlusion+=Math.max(0,p/Math.sqrt(1+p*p)+q/Math.sqrt(1+q*q)-.035)
   }
   const k=4*i;
-  data[k]=data[k+1]=data[k+2]=data[k]*(1-Math.min(.45,occlusion*.048))
+  const c=headColors[Math.round(data[k]*(1-Math.min(.48,occlusion*.054)))];
+  data[k]=c&255;data[k+1]=(c>>8)&255;data[k+2]=c>>16
  }
 }
 
@@ -85,18 +141,27 @@ function renderHead(n,span){
  const {canvas,mesh}=headLayer;
  const {vertices,normals,indices,coords,intensity,albedo,gloss}=mesh;
  const ctx=canvas.getContext('2d'),scale=n/span;
- if(!headLayer.image||canvas.width!==n){
-  canvas.width=canvas.height=n;
+ if(canvas.width!==n)canvas.width=canvas.height=n;
+ // Interpolate the mirrored portrait and the plan without flipping the face.
+ // Reduce yaw first so past whole orbits never add a spin to the flight.
+ const relative=Math.atan2(Math.sin(yaw-pi),Math.cos(yaw-pi));
+ const turn=2*relative-pi;
+ const az=plan===0?yaw:pi-relative+plan*turn;
+ const co=Math.cos(az),si=Math.sin(az),cp=Math.cos(pitch),sp=Math.sin(pitch),mirror=plan>0?1:-1;
+ // A broad light just above the lens moves with the camera on every orbit,
+ // including the pole views. Use a diffuse lobe and broad neutral highlight.
+ const lampPitch=pitch+.17,forward=40*Math.cos(lampPitch);
+ const X=forward*si,Y=40*Math.sin(lampPitch),Z=forward*co;
+ if(headLayer.fast){
+  try{return headLayer.fast(ctx,n,span,co,si,cp,sp,X,Y,Z,mirror)}
+  catch{headLayer.fast=null;headLayer.image=null}
+ }
+ if(headLayer.image?.width!==n){
   headLayer.image=ctx.createImageData(n,n);
   headLayer.depths=new Float32Array(n*n)
  }
  const pixels=headLayer.image.data,zbuf=headLayer.depths;
  pixels.fill(0);zbuf.fill(-Infinity);
- const co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),mirror=view==='top'?1:-1;
- // A broad light just above the lens moves with the camera on every orbit,
- // including the pole views. Use a diffuse lobe and broad neutral highlight.
- const lampPitch=pitch+.17,forward=40*Math.cos(lampPitch);
- const X=forward*si,Y=40*Math.sin(lampPitch),Z=forward*co;
  for(let i=0;i<vertices.length;i+=3){
   const x=vertices[i],y=vertices[i+1],z=vertices[i+2],d=si*x+co*z;
   const depth=sp*y+cp*d,inv=1/(1-depth/40),k=scale*inv;
@@ -105,7 +170,7 @@ function renderHead(n,span){
   coords[i+2]=depth*inv;
   const lx=X-x,ly=Y-y,lz=Z-z;
   const cosine=Math.max(0,(lx*normals[i]+ly*normals[i+1]+lz*normals[i+2])/Math.sqrt(lx*lx+ly*ly+lz*lz));
-  intensity[i/3]=(42+albedo*263*Math.pow(cosine,.74)+15*Math.pow(cosine,gloss))*inv
+  intensity[i/3]=(32+albedo*302*Math.pow(cosine,.75)+18*Math.pow(cosine,gloss))*inv
  }
  // Perspective-correct interpolation into the very same Z buffer sampled
  // by object markers, stereo links, the grid and the room's perimeter.
@@ -135,13 +200,15 @@ function renderHead(n,span){
 }
 function head(P){
  if(!headLayer.mesh)return;
- const interactive=!!(drag?.moved&&!drag.hit||points.size>1);
+ // Keep the same pixel density while moving. Bucket small changes of
+ // projected size so the canvas and scratch memory survive an orbit.
  const o=P([0,0,0]),span=3.16,extent=o.k*span;
- const n=clamp(Math.ceil(extent*(interactive?1.45:2.35)),96,interactive?480:896);
- const key=[view,yaw,pitch,n].join();
+ const density=headLayer.fast?clamp(devicePixelRatio||1,1.5,2):2.75;
+ const n=clamp(Math.ceil(extent*density/32)*32,128,headLayer.fast?1088:1376);
+ const key=[plan,yaw,pitch,n].join();
  if(key!==headLayer.key){renderHead(n,span);headLayer.key=key}
  Object.assign(headLayer,{left:o.x-extent/2,top:o.y-extent/2,extent,n,factor:n/extent});
- g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='medium';
  g.drawImage(headLayer.canvas,headLayer.left,headLayer.top,extent,extent);g.restore()
 }
 function listenerDepth(x,y){

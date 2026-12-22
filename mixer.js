@@ -8,7 +8,7 @@ function modal(t,html,info=false){$('title').textContent=t;$('content').innerHTM
 $('dismiss').onclick=()=>Windows.dismiss();
 function formatTime(t,ms=false){const i=Math.floor(t*100+.0001),n=x=>String(x).padStart(2,'0');return n(Math.floor(i/6000))+':'+n(Math.floor(i/100)%60)+(ms?'.'+n(i%100):'')}
 function choose(s){
- if(s&&!multi&&selected.has(s))selectionRings.repeat(s);
+ if(s&&!multi&&selected.has(s))objectBadges.repeat(s);
  if(!s||!multi)selected.clear();
  if(s){if(selected.has(s))selected.delete(s);else selected.add(s)}
  if(s&&innerWidth<960&&!multi)$('panel').hidden=true;
@@ -49,12 +49,11 @@ $('redo').onclick=()=>stepHistory(redoStack,historyStack);
 function groupInput(control){
  let active=false;
  control.addEventListener('input',()=>{if(!active){remember();active=true}});
- for(const type of ['blur','change','pointercancel','pointerup'])control.addEventListener(type,()=>active=false)
+ for(const type of ['blur','change','pointercancel','pointerup','keyup'])control.addEventListener(type,()=>active=false)
 }
 $('multi').onclick=()=>{multi=!multi;pressed($('multi'),multi);if(!multi&&current())selected=new Set([current()]);refresh();toast(multi?'Selección múltiple activa · toca para añadir o quitar':'Selección individual')};
 $('menu').onclick=()=>{if($('room').hidden)page(false);
- if($('panel').hasAttribute('data-park'))$('panel').hidden=false;
- else $('panel').hidden=!$('panel').hidden;if(!$('panel').hidden&&innerWidth<960&&current())hideInspector();draw();drawWaves()};
+ $('panel').hidden=!$('panel').hidden;if(!$('panel').hidden&&innerWidth<960&&current())hideInspector();draw();drawWaves()};
 $('close').onclick=hideInspector;
 function hideInspector(){$('inspector').hidden=true;$('showInspect').hidden=!current()}
 $('showInspect').onclick=()=>{$('showInspect').hidden=true;if(innerWidth<960)$('panel').hidden=true;refresh()};
@@ -81,8 +80,21 @@ function buildControls(root,s){
  c.innerHTML='<label>'+label+'<span class="value"><input aria-label="'+label+'" type="number" inputmode="decimal">'+unit+'</span></label><input type="range" aria-label="'+label+'">';
  let [num,r]=c.querySelectorAll('input');
  for(let a of [r,num])Object.assign(a,{min,max,step});
- const edit=v=>{if(!selected.has(s)&&s){if(multi)selected.add(s);else selected=new Set([s]);$('showInspect').hidden=true;highlightSelection()}changeValue(key,clamp(+(Math.round(v/step)*step).toFixed(2),min,max))};
- groupInput(r);r.oninput=()=>edit(+r.value);
+ const spatial=key!=='level';
+ // Pointer edits retain full precision. Arrow keys and typed increments
+ // keep their original units independently of the presentation precision.
+ if(spatial){
+  r.step='any';
+  r.addEventListener('keydown',event=>{
+   const sign=({ArrowLeft:-1,ArrowDown:-1,ArrowUp:1,ArrowRight:1})[event.key];
+   if(!sign)return;
+   event.preventDefault();
+   r.value=clamp((Math.round(+r.value/step)+sign)*step,min,max);
+   r.dispatchEvent(new Event('input',{bubbles:true}))
+  })
+ }
+ const edit=(v,continuous=false)=>{if(!selected.has(s)&&s){if(multi)selected.add(s);else selected=new Set([s]);$('showInspect').hidden=true;highlightSelection()}changeValue(key,clamp(continuous?v:+(Math.round(v/step)*step).toFixed(2),min,max))};
+ groupInput(r);r.oninput=()=>edit(+r.value,spatial);
  num.onfocus=()=>num.select();num.onchange=()=>{if(num.value!==''){remember();edit(+num.value)}syncControls()};num.onblur=()=>syncControls();num.onkeydown=e=>{if(e.key==='Enter')num.blur()};
  root.append(c)
  }
@@ -422,7 +434,7 @@ $('session').onclick=()=>{
  $('elevationTest').onclick=()=>{testHeight()};
  $('guide').onclick=()=>{$('help').click()}
 };
-$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.7','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
+$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.8','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
 function demo(){
  halt();if(typeof resetMeter==='function'&&window.meterReady){resetMeter();monitorNames=['L','R'];meterChannels()}mode='bin';populateModes();isDemo=true;masterDb=-3;historyStack=[];redoStack=[];
  const rate=48000,duration=16,len=rate*duration;
