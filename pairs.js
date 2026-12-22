@@ -23,6 +23,33 @@ function estimate(A,B){
 }
 let pairA,pairB,fitTrack,preview=null;
 function stopPreview(){if(preview){preview.end();preview=null}for(let name of ['listenA','listenB','listenFit'])pressed($(name),false)}
+// Only the two A/B references in Analysis need waveforms.
+function peaks(audio){
+ const envelope=createEnvelope(audio.length,audio.numberOfChannels);
+ for(let c=0;c<audio.numberOfChannels;c++)envelope.append(audio.getChannelData(c));
+ return envelope.values
+}
+function wave(c,a,color){
+ const [p,w,h]=sizeCanvas(c);if(!w||!h)return;
+ const bins=Math.floor(a.length/3),N=c.width,H=c.height,mid=H*.5;
+ if(!bins)return;
+ let peak=.00001;
+ for(let i=0;i<bins;i++)peak=Math.max(peak,-a[i],a[i+bins]);
+ const scale=H*.465/peak;
+ p.save();p.resetTransform();p.fillStyle=color;
+ p.globalAlpha=.32;p.fillRect(0,Math.floor(mid),N,1);
+ for(let x=0;x<N;x++){
+  const first=Math.floor(x*bins/N),last=Math.max(first+1,Math.floor((x+1)*bins/N));
+  let lo=0,hi=0,power=0;
+  for(let i=first;i<last;i++){lo=Math.min(lo,a[i]);hi=Math.max(hi,a[i+bins]);power+=a[i+2*bins]}
+  const rms=Math.sqrt(power/(last-first));
+  p.globalAlpha=.65;
+  p.fillRect(x,mid-hi*scale,1,(hi-lo)*scale);
+  p.globalAlpha=1;
+  p.fillRect(x,mid-Math.min(rms,hi)*scale,1,(Math.min(rms,hi)-Math.max(-rms,lo))*scale)
+ }
+ p.restore()
+}
 function drawPair(){
  for(let [i,f] of [['A',pairA],['B',pairB]]){
  $(i==='A'?'openDry':'openWet').textContent=f?.name||'Elegir WAV';
@@ -64,6 +91,6 @@ for(let id of ['listenA','listenB','listenFit'])$(id).onclick=async()=>{
 };
 $('silence').onclick=stopPreview;
 $('apply').onclick=()=>{insertTracks([track(pairA,{az:fitTrack.az,d:1,width:fitTrack.width,level:fitTrack.level})]);setMode('st');toast('Ajuste añadido · escucha estéreo')};
-buildControls($('controls'),null);demo();meters();
-addEventListener('resize',()=>{fitInspector();draw();drawWaves();if(!$('pair').hidden)drawPair()});
+buildControls($('controls'));demo();meters();
+addEventListener('resize',()=>{fitInspector();draw();clock();if(!$('pair').hidden)drawPair()});
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{});

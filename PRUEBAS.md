@@ -1,5 +1,15 @@
 # Historial de verificación de Dolby Renderer by astravox
 
+## Versión 1.9 · Interacción y ventanas
+
+- Se utilizó la demo en Chromium y WebKit de escritorio. En Chromium se simularon entradas táctiles, de lápiz y de ratón. En WebKit se usó el ratón. Se comprobó la posición final en perspectiva, vista cenital y vista frontal tanto en 1180 × 675 como en 390 × 844, con objetos mono y ambos canales de una pareja estéreo. También se comprobó el desplazamiento en grupo, deshacer y el ajuste de altura con Mayús. El gesto de zoom con dos dedos se simuló en Chromium.
+- Se revisaron las transiciones del número de pista en cambios rápidos de selección, con selección múltiple y al volver a selección individual. Se comprobaron la anchura estéreo hasta 0°, las bocinas y el cambio de vista. Se conservó el archivo HEAD.glb original.
+- Se comprobaron la cabecera y sus áreas de pulsación en 34 tamaños de pantalla, las esquinas fijas de la barra lateral y la posición de Añadir pistas e Idioma con la lista oculta. Se verificaron el cambio de idioma, los campos del inspector, los botones de reproducción durante el arrastre y la pulsación del indicador vertical en el inspector y Sonoridad. En Chromium también se simuló la cancelación de un gesto táctil sobre el indicador.
+- Con zoom al 246 % en 1180 × 665 a 2× se comparó la zona izquierda al abrir Sonoridad y el ajuste de vidrio. Se midieron los límites de las superficies de ambas ventanas y se revisaron los extremos del tinte, el restablecimiento al 24 % y la conservación del valor después de soltar. Con ambas ventanas abiertas se revisó la alineación al cambiar entre orientación vertical y horizontal.
+- En una prueba de 26 cambios de tinte a 1180 × 690 a 2× con zoom al 246 %, el dibujo de la sala pasó de 26 llamadas en la versión 1.8 a 0 en la 1.9. Esta comparación usa la escena quieta. La velocidad de composición depende del motor del navegador y del equipo.
+- Se comprobó en Chromium la actualización de la caché desde la 1.8 y la recarga de la nueva versión sin conexión. Se mantuvieron el idioma y el nivel de vidrio guardados.
+- La simulación no permite medir la latencia de un Apple Pencil físico en iPadOS. Esta revisión de interfaz omite las pruebas de audio, importación, exportación, metadatos y carga.
+
 ## Versión 1.8 · Sala y controles
 
 - Chromium y WebKit de escritorio con la demo. Se verificaron las tres vistas, la activación y desactivación de las bocinas, la interpolación de posición y color, el fondo transparente del botón de tema oscuro y la generación de profundidad tanto con WebAssembly como con JavaScript.

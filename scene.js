@@ -79,13 +79,22 @@ function camera(w,h){
  const base=Math.max(1,Math.min(aw/(x1-x0),Math.max(h*.43,h-top-bottom)/(y1-y0)));
  const scale=base*zoom,cx=w/2-(x0+x1)*base/2,cy=(h+top-bottom)/2+(y0+y1)*base/2;
  function project(p){const [x,y,depth]=rot(p),k=scale/(1-depth/D);return {x:cx+x*k,y:cy-y*k,k,depth}}
- function plane(x,y,up){
- const u=mirror*(x-cx)/scale,v=(cy-y)/scale,den=away-v*a/D;
- if(Math.abs(den)<.003)return null;
- const Z=(Math.cos(tilt)*up-v*(1-up*b/D))/den,X=u*(1-(b*up+a*Z)/D);
- return [c*X+s*Z,-s*X+c*Z]
+ // Invert the very same perspective used in project(). A horizontal
+ // drag fixes world height, while front view fixes camera-space Z.
+ function plane(x,y,height){
+  const u=mirror*(x-cx)/scale,v=(cy-y)/scale,den=away-v*a/D;
+  if(Math.abs(den)<.003)return null;
+  const Z=(up*height-v*(1-height*b/D))/den,X=u*(1-(b*height+a*Z)/D);
+  return [c*X+s*Z,-s*X+c*Z]
  }
- return {project,plane,corners,scale,winding:Math.sign(up*a+away*b)}
+ function front(x,y,anchor){
+  const Z=s*anchor[0]+c*anchor[2],v=(cy-y)/scale,den=up+v*b/D;
+  if(Math.abs(den)<.003)return null;
+  const Y=(v*(1-a*Z/D)+away*Z)/den;
+  const X=mirror*(x-cx)/scale*(1-(b*Y+a*Z)/D);
+  return [c*X+s*Z,Y,-s*X+c*Z]
+ }
+ return {project,plane,front,corners,scale,winding:Math.sign(up*a+away*b)}
 }
 function path(pts,fill,stroke,width=1,close=true){
  g.beginPath();pts.forEach(({x,y},i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(close)g.closePath();
@@ -173,53 +182,27 @@ function badgeNumber(ctx,label,color){
  ctx.fillStyle=color;ctx.fillText(label,...offset)
 }
 document.fonts?.addEventListener('loadingdone',()=>{numberMetrics.clear();wallMetrics.clear();badgeCache.clear();if(document.readyState!=='loading')draw()});
-function compactBadge(g,x,y,label,active){
- const key=[label,darkMode,active].join();
+function badge(g,x,y,label){
+ const key=label;
  if(!badgeCache.has(key)){
   const c=document.createElement('canvas');c.width=72;c.height=54;
   const ctx=c.getContext('2d');ctx.setTransform(2,0,0,2,36,26);
   ctx.beginPath();ctx.roundRect(-15,-10,30,20,7);ctx.shadowColor='#1725382b';ctx.shadowBlur=5;ctx.shadowOffsetY=2;
-  ctx.fillStyle=active?'#0086ff':ink('#f7f8fae6','#363b43e6');ctx.fill();
+  ctx.fillStyle='#0086ff';ctx.fill();
   ctx.shadowBlur=ctx.shadowOffsetY=0;ctx.strokeStyle='#ffffff75';ctx.lineWidth=.5;ctx.stroke();
-  badgeNumber(ctx,label,active?'white':ink('#191b1f','#fff'));
+  badgeNumber(ctx,label,'white');
   badgeCache.set(key,c)
  }
  g.drawImage(badgeCache.get(key),x-18,y-13,36,27)
 }
 
 function ink(light,dark){return darkMode?dark:light}
-function badge(g,x,y,label,tone,compact){
- if(compact&&(tone===0||tone===1)){compactBadge(g,x,y,label,!!tone);return}
- g.save();g.translate(x,y);g.beginPath();g.roundRect(-15,-10,30,20,7);
- const power=typeof Optics==='undefined'?0:Optics.power;
- if(!compact&&tone<1&&power>0){
-  // Miniature labels use the same folded profile at their corner radius.
-  const scale=cv.width/cv.clientWidth,rim=Optics.band(7),steps=Math.ceil(rim*scale);
-  g.fillStyle=ink('#e5e6e8','#191a1c');g.fill();
-  for(let i=0;i<=steps;i++){
-   const d=i*rim/steps,w=15-d,h=10-d;
-   const bend=Math.min(h*.94,power*rim*Optics.bridge(1-i/steps));
-   const bx=w-bend,by=h-bend;
-   g.save();g.beginPath();g.roundRect(-w,-h,2*w,2*h,7-d);g.clip();
-   g.drawImage(cv,(x-bx)*scale,(y-by)*scale,2*bx*scale,2*by*scale,-w,-h,2*w,2*h);
-   g.restore()
-  }
-  g.beginPath();g.roundRect(-15,-10,30,20,7)
- }
- g.shadowColor='#191a242b';g.shadowOffsetY=3;g.shadowBlur=6;const tint=(typeof Optics==='undefined'?24:Optics.tint)/100;
- const milk=darkMode?[56,61,73,.055+.875*Math.sqrt(tint)]:[255,255,255,.055+.865*Math.sqrt(tint)];
- const mix=(a,b)=>Math.round(Motion.lerp(a,b,tone));
- g.fillStyle='rgba('+[mix(milk[0],0),mix(milk[1],134),mix(milk[2],255),Motion.lerp(milk[3],1,tone)].join()+')';
- g.fill();g.shadowBlur=g.shadowOffsetY=0;
- g.strokeStyle=ink('#ffffffdc','#ffffff62');g.lineWidth=.55;g.stroke();
- badgeNumber(g,label,darkMode?'white':'rgb('+[mix(25,255),mix(27,255),mix(31,255)].join()+')');g.restore()
-}
 function renderRoom(now=performance.now()){
  if($('room').hidden)return;
  advanceView(now);advanceSpeakers(now);
  const [,w,h]=sizeCanvas(cv);if(!w||!h)return;
  viewMap=camera(w,h);
- const {project:P,corners,scale}=viewMap,pts=corners.map(P),zero=P([0,0,0]);
+ const {project:P,corners,scale}=viewMap,pts=corners.map(P);
  const layout=layouts[mode.slice(1)]||layouts['7.1.4'];
  const layoutText=tr('Altavoces')+' '+(layouts[mode.slice(1)]?mode.slice(1):'7.1.4');
  if(showBoxes&&$('layout').textContent!==layoutText)$('layout').textContent=layoutText;
@@ -258,7 +241,7 @@ function renderRoom(now=performance.now()){
   q.seen=true;paintOrb(q,radius,mix);
   const r=radius+3;
   hitList.push({...q,s,side,r,radius});
-  if(!labelled.has(s)){labels.push({q,index,r,active,s,side});labelled.add(s)}
+  if(active&&!labelled.has(s)){labels.push({q,index,r,s,side});labelled.add(s)}
   g.restore()
  }
  for(const pair of pairs)channelLetters(pair.qs,pair.mix,pair.s);
@@ -283,28 +266,20 @@ function renderRoom(now=performance.now()){
   g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()
  });
  wall(-1,P);wall(1,P);
- for(const z of [-6,6]){
-  const q=P([0,z===6?3.6:-3.6,z]),y=q.y+(q.y>zero.y?17:-16);
-  billboard(q,q.x,y,49,10,()=>textAt(tr(z<0?'Frente':'Atrás').toUpperCase().split('').join(' '),q.x,y,ink('#454b55','#cbcfd5'),11))
- }
  for(const {name,q} of captions){
   const y=q.y-(q.k*.53+7)*speakerState.scale;
   g.save();g.globalAlpha=speakerState.alpha;
   billboard(q,q.x,y,20,10,()=>textAt(name,q.x,y,ink('#373b44','#d1d5de'),11*speakerState.scale));g.restore()
  }
- for(const {q,base,tint} of items)drawDrop(q,base,tint);
- for(const {qs,tint,active} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
+ for(const {base,tint} of items)drawFootprint(base,tint);
+ for(const {qs,mix,s} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
   // The join starts on the surface, even if the pair points at the camera.
   const link=Depth.trim(qs[0],qs[1]);
   if(!link)continue;
-  g.save();Depth.segment(g,link[0],link[1],3);
-  path(link,null,ink('#ffffffe0','#11151aec'),3.6,false);
-  path(link,null,tint,active?1.75:1.5,false);g.restore()
+  drawStereoLink(link,mix,audible(s))
  }
- // Labels sample the main canvas directly. No full-size scene copy.
- const compact=items.length>28&&!!(drag||points.size>1||flight||settle);
  const targets=[];
- for(const {q,index,r,active,s,side} of labels.reverse().sort((a,b)=>Number(b.active)-Number(a.active))){
+ for(const {q,index,r,s,side} of labels.reverse()){
   const dirs=[[0,-1],[0,1],[1,0],[-1,0],[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85]];
   let target=null;
   for(let pass=0;pass<2&&!target;pass++){
@@ -316,11 +291,10 @@ function renderRoom(now=performance.now()){
     target={x,y,slot:i+8*pass};break
    }
   }
-  if(!target&&!active)continue;
   const {x,y,slot}=target||{x:q.x,y:q.y-r-15,slot:0};
   bounds[0]=Math.min(bounds[0],x-18);bounds[1]=Math.min(bounds[1],y-14);
   bounds[2]=Math.max(bounds[2],x+18);bounds[3]=Math.max(bounds[3],y+14);
-  targets.push({s,q,x,y,slot,side,active,compact,label:String(index+1).padStart(2,'0')})
+  targets.push({s,q,x,y,slot,side,label:String(index+1).padStart(2,'0')})
  }
  objectBadges.update(targets,now)
 }
@@ -361,43 +335,83 @@ function renderPad(){
 function xy(e,c=cv){let b=c.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]}
 let drag,pinch,points=new Map();
 function spread(){let [[x,y],[a,b]]=[...points.values()];return Math.hypot(x-a,y-b)}
+// Prefer an actual visible surface to the extra finger target. When
+// enlarged targets overlap, the nearest edge wins, frontmost on ties.
+function pickSource(x,y,type){
+ let best,score=Infinity;
+ for(let i=hitList.length-1;i>=0;i--){
+  const q=hitList[i],distance=Math.hypot(q.x-x,q.y-y);
+  if(distance>Math.max(q.r,type==='touch'?22:type==='pen'?15:13))continue;
+  if(!Depth.visible(q,q.radius,x,y))continue;
+  const gap=Math.max(0,distance-q.radius);
+  if(gap<score){best=q;score=gap;if(!score)break}
+ }
+ return best
+}
 cv.onpointerdown=e=>{
+ if(e.button!==0)return;
  stopFlight();
- let [x,y]=xy(e);points.set(e.pointerId,[x,y]);cv.setPointerCapture(e.pointerId);
+ const [x,y]=xy(e);points.set(e.pointerId,[x,y]);cv.setPointerCapture(e.pointerId);
  if(points.size>1){pinch=spread();drag=null;return}
- const hit=hitList.slice().reverse().find(q=>Math.hypot(q.x-x,q.y-y)<=Math.max(q.r,e.pointerType==='touch'?20:13)&&Depth.visible(q,q.radius,x,y));
- drag={x,y,hit,yaw,pitch,old:hit&&selected.has(hit.s),moved:false};
- if(hit){
+ const hit=pickSource(x,y,e.pointerType);
+ drag={id:e.pointerId,x,y,hit,yaw,pitch,old:hit&&selected.has(hit.s),moved:false};
+ if(!hit)return;
  const s=hit.s;
- if(!multi||!selected.has(s))choose(s);else{selected.delete(s);selected.add(s);refresh()}
- drag.start=[...selected].map(t=>({t,x:scenePos(t)[0],z:scenePos(t)[2],el:t.el}));
- drag.point=viewMap.plane(x,y,scenePos(s)[1]);drag.twist=-hit.side*s.width*rad/2
- }
+ if(!multi||!selected.has(s))choose(s,true);
+ else{selected.delete(s);selected.add(s);refresh()}
+ // Anchor on the channel picked, not the midpoint of a stereo pair.
+ // Freezing the camera basis avoids any jump when the inspector opens.
+ const anchor=scenePos(s,hit.side),q=viewMap.project(anchor);
+ drag.start=[...selected].map(t=>({t,pos:scenePos(t),el:t.el}));
+ Object.assign(drag,{anchor,q,map:viewMap,twist:-hit.side*s.width*rad/2})
 };
+function moveSources(dx,dy,shift){
+ const {map,anchor,q,twist,start}=drag;
+ let stepX=0,stepZ=0,stepY=0;
+ if(shift)stepY=-dy/q.k;
+ else if(Math.abs(drag.pitch)<.17){
+  const v=map.front(q.x+dx,q.y+dy,anchor);if(!v)return;
+  stepX=v[0]-anchor[0];stepY=v[1]-anchor[1];stepZ=v[2]-anchor[2]
+ }else{
+  const v=map.plane(q.x+dx,q.y+dy,anchor[1]);if(!v)return;
+  stepX=v[0]-anchor[0];stepZ=v[1]-anchor[2]
+ }
+ const co=Math.cos(twist),si=Math.sin(twist);
+ for(const {t,pos,el} of start){
+  const x=pos[0]+stepX*co-stepZ*si,z=pos[2]+stepX*si+stepZ*co;
+  t.el=clamp(el+stepY/3.42*90,-90,90);
+  if(Math.abs(x)+Math.abs(z)>1e-8)t.az=Math.atan2(x,-z)/rad;
+  t.d=metres(Math.hypot(x,z))
+ }
+ window.followObjectRanges?.(drag.id);changed()
+}
 cv.onpointermove=e=>{
- if(!points.has(e.pointerId))return;let [x,y]=xy(e);points.set(e.pointerId,[x,y]);
- if(points.size>1){let n=spread();if(pinch>2)zoom=clamp(zoom*n/pinch,.52,3.8);pinch=n;draw();return}
- if(!drag)return;
+ if(!points.has(e.pointerId))return;
+ const [x,y]=xy(e);points.set(e.pointerId,[x,y]);
+ if(points.size>1){
+  const n=spread();if(pinch>2)zoom=clamp(zoom*n/pinch,.52,3.8);
+  pinch=n;draw();return
+ }
+ if(!drag||drag.id!==e.pointerId)return;
  const dx=x-drag.x,dy=y-drag.y;
- if(!drag.moved&&Math.hypot(dx,dy)<(drag.hit&&e.pointerType==='mouse'?1:4))return;
- if(!drag.moved&&drag.hit)remember();drag.moved=true;
- if(!drag.hit){yaw=drag.yaw+dx*.008;pitch=clamp(drag.pitch+dy*.007,-pi/2,pi/2);if(view!=='orbit'){view='orbit';viewButtons()}}
- else{
- let s=drag.hit.s,v=viewMap.plane(x,y,scenePos(s)[1]),p=drag.point;
- const vertical=Math.abs(pitch)<.17||e.shiftKey;
- for(let o of drag.start){
- if(vertical){o.t.el=clamp(o.el-dy/viewMap.scale/3.42*90,-90,90);if(e.shiftKey)continue}
- let xx=o.x,zz=o.z;
- if(vertical){xx-=Math.cos(yaw)*dx/viewMap.scale;zz+=Math.sin(yaw)*dx/viewMap.scale}
- else if(v&&p){let dx=v[0]-p[0],dz=v[1]-p[1],co=Math.cos(drag.twist),si=Math.sin(drag.twist);xx+=dx*co-dz*si;zz+=dx*si+dz*co}
- o.t.az=Math.atan2(xx,-zz)/rad;o.t.d=metres(Math.hypot(xx,zz))
- }
- window.followObjectRanges?.(e.pointerId);changed()
- }
+ if(!drag.moved&&Math.hypot(dx,dy)<(drag.hit&&e.pointerType!=='touch'?1:4))return;
+ if(!drag.moved&&drag.hit)remember();
+ drag.moved=true;
+ if(drag.hit){moveSources(dx,dy,e.shiftKey);return}
+ yaw=drag.yaw+dx*.008;pitch=clamp(drag.pitch+dy*.007,-pi/2,pi/2);
+ if(view!=='orbit'){view='orbit';viewButtons()}
  draw()
 };
-cv.onpointerup=e=>{points.delete(e.pointerId);if(drag&&!drag.moved){if(!drag.hit)choose(null);else if(multi&&drag.old)choose(drag.hit.s)}drag=null;draw()};
-cv.onpointercancel=e=>{points.delete(e.pointerId);drag=null;draw()};
+function endSceneGesture(e){
+ if(!points.delete(e.pointerId))return;
+ if(drag&&drag.id===e.pointerId&&e.type==='pointerup'&&!drag.moved){
+  if(!drag.hit)choose(null);
+  else if(multi&&drag.old)choose(drag.hit.s,true)
+ }
+ drag=null;draw()
+}
+for(const kind of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(kind,endSceneGesture);
+window.addEventListener('blur',()=>{points.clear();drag=null});
 cv.onwheel=e=>{e.preventDefault();stopFlight();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.52,3.8);draw()};
 function viewButtons(){
  for(const b of document.querySelectorAll('[data-view]')){const on=b.dataset.view===view;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}

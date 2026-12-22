@@ -127,15 +127,8 @@ function channelLetters(qs,mix,s){
 // normal orbit or zoom tracks the source without adding camera lag.
 const objectBadges=(()=>{
  const canvas=document.getElementById('badges'),c=canvas.getContext('2d',{willReadFrequently:true});
- const starts=new Map(),states=new Map(),{timings:T,reduced}=Motion;
- let frame=0,tags=[],w=0,h=0,pulsing=false;
- function elapsed(s,now){
-  const state=starts.get(s);
-  if(reduced.matches||!state)return T.pulse;
-  if(!state.peaked&&now-state.start>=90){state.start=now-90;state.peaked=true}
-  return Math.max(0,now-state.start)
- }
- function tone(b,t){return Motion.lerp(b.from,b.to,Motion.tone(t-b.tintAt))}
+ const states=new Map(),{timings:T,reduced}=Motion;
+ let frame=0,w=0,h=0;
  const displacement=(b,t)=>Motion.shift(b.dx,b.dy,t-b.moveAt);
  // Use the projected listener alone here. The shared Z field already
  // contains the object itself. A 3D clearance check also works in plan view
@@ -161,16 +154,6 @@ const objectBadges=(()=>{
   if(gap>0)probe(x,y,15,10,false);
   return Motion.smooth(gap/band)
  }
- // Draw the glass and number together before fading them. Otherwise the
- // refractive passes would each accumulate a separate partial opacity.
- const fadeTile=document.createElement('canvas'),layer=fadeTile.getContext('2d');
- fadeTile.width=112;fadeTile.height=92;
- function paint(b,x,y,color,alpha){
-  if(alpha>=1){badge(c,x,y,b.label,color,b.compact);return}
-  layer.setTransform(2,0,0,2,56-x*2,46-y*2);
-  layer.clearRect(x-28,y-23,56,46);badge(layer,x,y,b.label,color,b.compact);
-  c.globalAlpha=alpha;c.drawImage(fadeTile,x-28,y-23,56,46)
- }
  function fade(b,to,now){
   if(reduced.matches||b.alpha===undefined){b.alpha=b.goal=to;b.fadeAt=-Infinity}
   if(b.alpha!==b.goal){
@@ -188,14 +171,28 @@ const objectBadges=(()=>{
   }
   return b.alpha
  }
- function bind(target,t){
-  const {s,active,slot,side,q,x,y}=target;
+ // Move from the sphere toward the chosen slot. When a selection changes
+ // in single mode, finish the outgoing badge before revealing the next.
+ function appearance(b,t){
+  const age=t-b.born;
+  if(reduced.matches)return {alpha:b.exit?0:1,scale:1,moving:false};
+  if(b.exit){
+   const u=Motion.tone(t-b.exit.at,T.badgeOut);
+   return {alpha:b.exit.alpha*(1-u),scale:Motion.lerp(b.exit.scale,.58,u),moving:u<1}
+  }
+  return {alpha:Motion.tone(age,T.badgeIn),scale:Motion.pulseScale(age,b.start),moving:age<T.pulse}
+ }
+ function bind(target,t,delay){
+  const {s,slot,side,q,x,y}=target;
   let b=states.get(s);
   if(!b){
-   b={from:0,to:+active,tintAt:t,moveAt:-Infinity,dx:0,dy:0};
+   b={born:t+delay,start:.66,moveAt:-Infinity,dx:0,dy:0};
    states.set(s,b)
   }else{
-   if(b.to!==+active){b.from=tone(b,t);b.to=+active;b.tintAt=t}
+   if(b.exit){
+    const a=appearance(b,t);
+    b.start=a.scale;b.born=t-Math.min(1,a.alpha)*T.badgeIn;b.exit=null
+   }
    if(b.slot!==slot||b.side!==side){
     const old=displacement(b,t);
     b.dx=b.x-x+old.x;b.dy=b.y-y+old.y;
@@ -204,56 +201,79 @@ const objectBadges=(()=>{
    }
   }
   b.lost=false;
-  return Object.assign(b,target)
+  Object.assign(b,target)
  }
  function tick(now){
-  frame=0;let moving=false;
+  const isolated=!!frame;frame=0;
+  let moving=false;
   c.clearRect(0,0,w,h);
-  for(const b of tags){
-   const u=displacement(b,now),x=b.x+u.x,y=b.y+u.y;
-   const ms=elapsed(b.s,now),scale=Motion.pulseScale(ms),color=tone(b,now);
+  for(const [s,b] of states){
+   const a=appearance(b,now);
+   if(b.exit&&!a.moving){states.delete(s);continue}
+   const u=displacement(b,now);
+   const travel=.29*(1-a.alpha);
+   const x=b.x+u.x+(b.q.x-b.x)*travel,y=b.y+u.y+(b.q.y-b.y)*travel;
    const goal=b.lost?0:visibility(b.q,x,y);
    const alpha=fade(b,goal,now);
-   if(u.moving||ms<T.pulse||color!==b.to&&!reduced.matches||alpha!==goal)moving=true;
-   if(!alpha)continue;
+   if(u.moving||a.moving||alpha!==goal)moving=true;
+   if(!a.alpha||!alpha)continue;
    c.save();
-   const clip=Depth.mask(Depth.rect({x,y},30,24),b.q.depth);
-   Depth.apply(c,clip);
-   c.translate(x,y);c.scale(scale*u.sx,scale*u.sy);c.translate(-x,-y);
-   paint(b,x,y,color,alpha);
-   c.restore()
+   Depth.apply(c,Depth.mask(Depth.rect({x,y},28,22),b.q.depth));
+   c.globalAlpha=a.alpha*alpha;
+   c.translate(x,y);c.scale(a.scale*u.sx,a.scale*u.sy);
+   badge(c,0,0,b.label);c.restore()
   }
   if(moving)frame=requestAnimationFrame(tick);
-  else if(pulsing&&typeof Optics!=='undefined')Optics.schedule(true);
-  pulsing=moving
+  if(isolated)Optics.schedule(true)
  }
  function update(targets,now){
-  if(frame)cancelAnimationFrame(frame);
-  for(const s of starts.keys())if(!selected.has(s))starts.delete(s);
-  for(const s of selected)if(!starts.has(s))starts.set(s,{start:now,peaked:false});
-  const visible=new Set(targets.map(b=>b.s));
-  const tails=[];
-  for(const [s,b] of states)if(!visible.has(s)){
+  if(frame){cancelAnimationFrame(frame);frame=0}
+  const present=new Set(targets.map(b=>b.s));
+  let delay=0,keep=null;
+  // Leaving multi-selection can retire several labels at once. Allow
+  // at most one outgoing label, and prefer a visible current selection.
+  if(!multi)for(const [s,b] of states){
+   if(!stems.includes(s)||!b.alpha||!appearance(b,now).alpha)continue;
+   if(selected.has(s)){keep=s;break}
+   if(!keep)keep=s
+  }
+  for(const [s,b] of states){
    if(!stems.includes(s)){states.delete(s);continue}
-   // A very fast drag can cross the entire silhouette between two frames.
-   // Finish fading the last visible badge instead of dropping its state.
-   b.lost=true;
-   if(b.alpha>0)tails.push(b)
+   if(selected.has(s)){b.lost=!present.has(s);continue}
+   if(!multi&&s!==keep){states.delete(s);continue}
+   if(!b.exit){
+    const a=appearance(b,now);
+    if(!a.alpha||!b.alpha||reduced.matches){states.delete(s);continue}
+    b.exit={at:now,alpha:a.alpha,scale:a.scale}
+   }
+   if(!multi)delay=Math.max(delay,b.exit.at+T.badgeOut-now)
   }
   [,w,h]=sizeCanvas(canvas,false);
-  tags=targets.map(target=>bind(target,now)).concat(tails);
+  for(const target of targets)bind(target,now,delay);
   tick(now)
  }
- return {update,repeat:s=>starts.set(s,{start:performance.now(),peaked:false})}
+ return {update}
 })();
-function drawDrop(q,base,tint){
- const drop=Depth.trim(q,base);
- if(drop){
-  g.save();Depth.segment(g,drop[0],base,2);g.setLineDash([2.4,3.7]);
-  path(drop,null,tint+'98',.87,false);g.restore()
- }
+function drawFootprint(base,tint){
  billboard(base,base.x,base.y,6,6,()=>{
   g.strokeStyle=tint;g.lineWidth=.87;g.beginPath();
   g.ellipse(base.x,base.y,3.7,1.1+Math.abs(Math.sin(pitch))*2.4,0,0,pi*2);g.stroke()
  })
+}
+
+// A transverse intensity profile gives the connector its own soft glow.
+// Colour and opacity track the same continuous selection as both spheres.
+function drawStereoLink(link,mix,audible){
+ const [a,b]=link,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+ if(!length)return;
+ const width=4.4,px=-dy*width/length,py=dx*width/length;
+ const glow=g.createLinearGradient(a.x-px,a.y-py,a.x+px,a.y+py);
+ const rgb=[Math.round(255*(1-mix)),Math.round(255-121*mix),255].join(',');
+ const profile=[[0,0],[.15,.055],[.30,.21],[.394,.46],[.423,.98],[.5,1]];
+ for(const [u,k] of profile){
+  const color='rgba('+rgb+','+k+')';
+  glow.addColorStop(u,color);if(u<.5)glow.addColorStop(1-u,color)
+ }
+ g.save();g.globalAlpha=audible?1:.54;
+ Depth.segment(g,a,b,width+1);path(link,null,glow,width*2,false);g.restore()
 }

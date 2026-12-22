@@ -4,7 +4,7 @@ const Motion=(()=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const timings=Object.freeze({
   camera:330,speakerIn:135,speakerOut:170,follow:21,pulse:280,contact:415,returnKey:695,returnHold:392,swap:530,finish:33,
-  tint:245,theme:485,open:410,close:110,shift:224,occlude:95,emerge:130,
+  tint:245,theme:485,open:410,close:168,badgeIn:125,badgeOut:120,shift:224,occlude:95,emerge:130,
   scrollReturn:410,scrollDelay:410,scrollFade:440,scrollStay:960,scrollOut:290
  });
  // Resistencia a la tracción. A common continuous spring law with
@@ -90,8 +90,8 @@ const Motion=(()=>{
  }
  // Use a point in viewport coordinates. Uniform scale around that point
  // preserves the rectangle and carries it back into the original trigger.
- const exitKeys=[[0,1,1],[.15,.866,.67],[.30,.707,.39],[.46,.55,.21],
-  [.61,.40,.095],[.76,.26,.036],[.91,.13,.007],[1,.025,0]]
+ const exitKeys=[[0,1,1],[.15,.866,.85],[.30,.707,.61],[.46,.55,.38],
+  [.61,.40,.20],[.76,.26,.086],[.91,.13,.016],[1,.025,0]]
   .map(([offset,k,opacity])=>({offset,scale:String(k),opacity}));
  function conceal(el,point){
   const r=el.getBoundingClientRect();

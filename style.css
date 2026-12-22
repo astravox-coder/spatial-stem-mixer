@@ -9,7 +9,7 @@ button,select{cursor:pointer;touch-action:manipulation}
 button{display:inline-flex;justify-content:center;align-items:center;min-height:34px;border:0;border-radius:30px;background:none;gap:7px;font-weight:500;padding:0 12px;white-space:nowrap;transition:background-color var(--time-tint) var(--color-curve),box-shadow .2s,color var(--time-tint) var(--color-curve)}
 svg{flex:none}button:not(.hasText):has(svg:only-child):not(.pick){padding-inline:0;width:34px}button:disabled{opacity:.32;cursor:default}
 :focus-visible{outline:3px solid #0086ff99;outline-offset:1px}
-.bar,footer,.actions,nav,.workspaceTitle,.panelTitle,#dragbar,.sub,#tools,#hud,.transport,.monitor,#editbar,.trackTools,.language{display:flex;align-items:center}
+.bar,footer,.actions,nav,.workspaceTitle,.panelTitle,#dragbar,#tools,#hud,.transport,.monitor,#editbar,.trackTools,.language{display:flex;align-items:center}
 .bar{justify-content:space-between;position:relative;padding:0 var(--pad);z-index:3}
 .workspaceTitle{gap:13px}.brand{font-size:21px;letter-spacing:-.76px;font-weight:650}
 nav{position:absolute;left:50%;transform:translateX(-50%);gap:1px}
@@ -28,7 +28,8 @@ main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100
   rgb(var(--milk) / var(--tint));
  border:0;border-radius:var(--radius);
  background:var(--coat);
- box-shadow:0 4px 15px #16224112,0 1px 3px #131a2b08,inset 0 .65px 2px #ffffff6b,inset 0 -.5px 1px #ffffff3b;
+ --outer-shadow:0 4px 15px #16224112,0 1px 3px #131a2b08;
+ box-shadow:var(--outer-shadow),inset 0 .65px 2px #ffffff6b,inset 0 -.5px 1px #ffffff3b;
  -webkit-backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur));
  backdrop-filter:var(--lens) saturate(var(--saturation,134%)) blur(var(--blur));
  isolation:isolate
@@ -50,7 +51,8 @@ dialog,#glassPanel,#meterDesk{
 nav,.actions,#menu,#tools,#hud,#showInspect,footer.glass,#add2,.language{--radius:55px}
 .dark :where(.glass,dialog,nav,.actions,#menu,#hud,#pair section){
  --glint:rgb(255 255 255 / calc(.014 + .04 * var(--tint-boost,1)));--milk:48 48 51;
- box-shadow:inset 0 .8px 2px #ffffff12,inset 0 -.5px 2px #ffffff09,0 6px 20px #0002
+ --outer-shadow:0 6px 20px #0002;
+ box-shadow:inset 0 .8px 2px #ffffff12,inset 0 -.5px 2px #ffffff09,var(--outer-shadow)
 }
 .dark :is(.glass,dialog,nav,.actions,#menu,#hud,#pair section):after{opacity:.26}
 @media(min-resolution:1.9dppx){
@@ -63,26 +65,47 @@ aside.glass,#panel{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);
 #panel{left:var(--pad);width:var(--side);z-index:1;overflow:visible;gap:11px;min-height:min(235px,100%);pointer-events:none}
 #panel>*{pointer-events:auto}
 #trackBody{display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden;position:relative}
-#panel.moving{box-shadow:none}
-#panel.moving>:is(.glass){box-shadow:0 9px 24px #0d162328,inset 0 .65px 1px #ffffff40}
 /* The native language picker covers the globe. Every key has its own hit box. */
 .rightKeys{display:flex;align-items:center;gap:var(--key-gap)}
 #panel .panelTitle{cursor:default;touch-action:manipulation}
 #room #panel{left:var(--rail-x,var(--pad));gap:0}
-#room :is(#add2,#languageKey).circleKey.sideKey{
- position:absolute;left:var(--rail-x,var(--pad));z-index:5
-}
-#room .sideKey[hidden][data-leaving]{display:inline-flex!important}
-#room .language{cursor:pointer}
-#room .language>svg{pointer-events:none}
-#room .language:has(:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
-#room #language{
+.bar .language{cursor:pointer}
+.bar .language>svg{pointer-events:none}
+.bar .language:has(:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
+.bar #language{
  position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;
  opacity:0;cursor:pointer;min-width:0;max-width:none;min-height:0;border:0;font-size:16px;
  border-radius:inherit;touch-action:manipulation
 }
-#panel #tracks{padding-bottom:14px}
-#panel .grip.se{width:20px;height:20px}
+#panel #tracks{padding:2px 10px 8px}
+#room #panel{min-height:0}
+#tracks .track{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;
+ gap:8px;align-items:center;padding:6px 9px;min-height:46px;cursor:pointer}
+#tracks .pick{min-width:0;min-height:34px;gap:7px;font-size:14px;letter-spacing:-.22px}
+#tracks .pick .num{flex:none;min-width:16px;text-align:center}
+#tracks .pick .trackName{min-width:0}
+.channelMark{display:grid;place-items:center;color:var(--muted)}
+.sel .channelMark{color:var(--a)}
+#tracks .trackTools{gap:4px}
+#tracks .trackTools button{width:27px;min-height:27px;height:27px;border-radius:8px}
+@media(pointer:coarse){
+ #tracks .track{min-height:50px}
+ #tracks .trackTools button{width:31px;height:31px}
+}
+@container (max-width:255px){
+ #panel #tracks{padding-inline:7px}
+ #tracks .track{gap:6px;padding-inline:7px}
+ #tracks .pick{font-size:13px;gap:5px}
+ #tracks .trackTools{gap:3px}
+ #tracks .trackTools button{width:27px;height:28px}
+}
+@container (max-width:229px){
+ #tracks .pick{font-size:12px}
+ #tracks .trackTools button{width:25px;height:27px}
+}
+@media(min-width:960px){
+ #room #panel{width:clamp(242px,23.65vw,314px)}
+}
 @media(max-height:600px){
  #panel{gap:7px;min-height:min(184px,100%)}
 }
@@ -91,8 +114,6 @@ aside.glass,#panel{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);
 .panelTitle strong,#dragbar strong{font-weight:650;letter-spacing:-.5px;font-size:18px;flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .panelTitle small{color:var(--muted);font-size:12px;margin-left:6px;font-weight:450;letter-spacing:-.1px}
 .panelTitle button,#dragbar button{color:var(--ink)}#dragbar{padding-left:18px}#dragbar strong{font-size:17px}
-#dragbar>span{display:flex;margin-right:5px;color:var(--a)}
-#dragbar button svg{width:16px}#dragbar #collapse,#dragbar #close{width:27px;min-height:27px}
 #tracks,#inside{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#0002 transparent;overscroll-behavior:contain}
 #tracks{padding:2px 10px 10px}
 .track{border-radius:15px;padding:clamp(8px,1.4vh,16px) 11px;position:relative;margin-bottom:2px}
@@ -101,20 +122,17 @@ aside.glass,#panel{top:3px;height:calc(100% - 13px);max-height:calc(100% - 7px);
 .pick span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis}
 .pick svg,.num{color:var(--muted)}.num{font-size:12px;font-variant-numeric:tabular-nums;font-weight:500}
 .sel .pick,.sel .pick svg,.sel .num{color:var(--a)}
-.sub{gap:6px;margin-top:7px}.sub canvas{width:100%;flex:1;min-width:0;height:34px;cursor:pointer;margin-right:5px}
 .trackTools{gap:3px}
-.trackTools button,.track .fold{width:26px;min-height:24px;border-radius:7px;padding:0;font-size:11px;font-weight:600;color:#4f5259;background-color:#1719210a}
+.trackTools button{width:26px;min-height:24px;border-radius:7px;padding:0;font-size:11px;font-weight:600;color:#4f5259;background-color:#1719210a}
 .trackTools button.on,#editbar button.on{color:white;background-color:var(--a)}
-.track button.fold{width:16px!important;background:none}.fold svg{width:15px}
 select{min-height:26px;max-width:176px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;padding:0 20px 0 0;border:0;background:url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23434348' stroke-width='1.55' fill='none'/%3E%3C/svg%3E") no-repeat right center}
 option,optgroup{background:#fafafa}
-#inspector.mini{min-height:0;height:auto!important}.mini #inside,.mini .grip{display:none}
 #inside{display:flex;flex-direction:column}#inside>*{flex-shrink:0}
 #meta{text-align:center;color:var(--muted);font-size:12px;padding:2px 5px 7px}
 .scope{position:relative}.scope button{position:absolute;right:10px;top:4px;color:var(--muted)}
 #pad{width:100%;height:clamp(140px,24vh,250px);cursor:crosshair;touch-action:none}
 #controls{display:flex;flex-direction:column;justify-content:space-evenly;flex:auto;padding:3px 22px 6px}
-.extra{padding:12px 0 0}.ctrl{padding:3px 0}.ctrl label{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500}
+.ctrl{padding:3px 0}.ctrl label{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500}
 .value{display:inline-flex;align-items:center;color:#56585f;font-weight:400;gap:2px;font-variant-numeric:tabular-nums}
 .value input{appearance:textfield;-moz-appearance:textfield;width:54px;border:0;text-align:right;background:none;padding:1px;font:inherit;color:inherit}.value input::-webkit-inner-spin-button{-webkit-appearance:none}
 input[type=range]{width:100%;display:block;appearance:none;-webkit-appearance:none;height:26px;cursor:pointer;margin:0;background:none;touch-action:none}
@@ -170,7 +188,7 @@ p{color:var(--muted);margin:0;line-height:1.55}
 
 @media(max-height:850px){
  :root{--h:65px;--f:82px}
- .panelTitle,#dragbar{padding-block:8px 5px}.track{padding-block:8px}.sub{margin-top:3px}
+ .panelTitle,#dragbar{padding-block:8px 5px}.track{padding-block:8px}
  #meta{padding-bottom:2px}#pad{height:clamp(114px,20vh,168px)}.ctrl{padding:1px 0}.ctrl input[type=range]{height:25px}
  #metadata{margin-bottom:3px}#editbar{padding-block:7px 11px}
  footer.glass{margin-block:4px 12px}
@@ -178,14 +196,14 @@ p{color:var(--muted);margin:0;line-height:1.55}
 @media(max-width:1150px){
  :root{--side:217px;--ins:222px;--pad:12px}.brand{font-size:18px}.workspaceTitle{gap:8px}
  nav button,.actions button{padding-inline:11px;font-size:13px}
- .panelTitle,#dragbar{padding-inline:13px}.track{padding-inline:7px}#dragbar strong{font-size:15px}#dragbar>span{display:none}
+ .panelTitle,#dragbar{padding-inline:13px}.track{padding-inline:7px}#dragbar strong{font-size:15px}
  #meta{font-size:11px}#controls{padding-inline:16px}
  #tools{gap:2px}#tools button{min-width:33px}
  footer.glass{gap:12px;padding-inline:15px}.monitor{padding-left:7px}#levels{width:86px}
 }
 @media(max-width:960px){.brand{font-size:16px}.actions button{font-size:0;gap:0;width:38px}#levels{width:70px}#levels span{font-size:10px}#mode{max-width:132px}#showInspect{top:auto;bottom:12px}}
 @media(max-width:799px){
- :root{--h:63px;--f:119px;--side:246px;--ins:259px}.brand,#help{display:none}
+ :root{--h:63px;--f:119px;--side:246px;--ins:259px}.brand{display:none}
  nav{left:calc(50% - 22px)}nav button{font-size:13px;height:32px;padding-inline:10px}
  .actions button{width:34px;padding:0}.actions{gap:2px}#menu{min-width:39px;min-height:39px}
  #panel,#inspector{z-index:4}#inside{display:block}
@@ -225,7 +243,6 @@ nav:active:not(:has(.pressing)):before{background:#ffffff34;box-shadow:inset .5p
 .grip.nw{left:0;top:0;cursor:nwse-resize}.grip.ne{right:0;top:0;cursor:nesw-resize;transform:scaleX(-1)}.grip.se{right:0;bottom:0;cursor:nwse-resize;transform:rotate(180deg)}.grip.sw{left:0;bottom:0;cursor:nesw-resize;transform:scaleY(-1)}
 [data-dragging=move] .grip:before,[data-dragging=nw] .nw:before,[data-dragging=ne] .ne:before,[data-dragging=sw] .sw:before,[data-dragging=se] .se:before{opacity:.54}
 .moving{box-shadow:0 15px 39px #1116252b,inset 0 1px 1px white}.moving .panelTitle,.moving #dragbar{cursor:grabbing}
-#inspector.mini .grip{display:none}
 #meterDesk{overflow:hidden}#meterDesk .meterBody{overflow:auto;min-height:0}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 #content{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}dialog .panelTitle{cursor:grab}
@@ -238,7 +255,6 @@ dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 #tools button svg{width:19px;height:19px}#menu svg{width:24px;height:24px}
 #theme.on{background:none;color:inherit}
 
-@media(max-width:1060px){.actions #help{display:none}}
 @media(max-width:799px){nav{left:calc(50% - 40px)}.actions #theme{width:32px}#play svg{width:19px;height:19px}#stop svg,#loop svg{width:16px;height:16px}}
 @media(max-width:384px){nav button{padding-inline:7px}.bar{padding-inline:5px}.actions button,.actions #theme{width:29px}}
 @media(max-width:345px){nav button{padding-inline:4px;font-size:11px}.actions button,.actions #theme{width:28px}.workspaceTitle #menu{min-width:33px}nav{left:calc(50% - 32px)}}
@@ -247,9 +263,8 @@ dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 
 
 .dark nav:before,.dark #tools button.on,.dark .track.sel,.dark .panelTitle #dismiss,.dark .meterNav,.dark #stats div{background:#ffffff19}
-.dark .trackTools button,.dark .track .fold,.dark #editbar button,.dark .value,.dark #editbar #remove{color:#d5d6d9}
+.dark .trackTools button,.dark #editbar button,.dark .value,.dark #editbar #remove{color:#d5d6d9}
 .dark .trackTools button,.dark #editbar button,.dark #content button:not(.primary),.dark #content select,.dark .page button:not(.primary){background-color:#ffffff12}
-.dark .track button.fold{background:none}
 .dark #editbar button.on,.dark .trackTools button.on,.dark .primary{color:white;background-color:var(--a)}
 
 .dark select{background-image:url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23c9c9cc' stroke-width='1.55' fill='none'/%3E%3C/svg%3E")}
@@ -296,8 +311,6 @@ nav svg{width:18.5px;height:18.5px}
  #panel .panelTitle button{width:30px;min-width:30px}
  #panel .panelTitle #count{font-size:11px}
 }
-#dragbar>span svg{width:20px;height:20px}
-#dragbar #collapse,#dragbar #close{height:30px;width:30px}
 #dragbar{gap:3px}
 #meta{padding-inline:17px}
 .scope button{right:13px;top:1px}
@@ -309,9 +322,6 @@ nav svg{width:18.5px;height:18.5px}
 #hud{bottom:12px}
 #hud button{min-width:34px}
 #layout{top:61px}
-.sub canvas{border-radius:0}
-#panel .track:has(.extra) .sub canvas{height:52px}
-.track .fold{color:var(--muted)}
 #content input,.page input{max-width:100%}
 #content p{line-height:1.5}
 #content .primary:disabled{opacity:.45}
@@ -387,7 +397,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 
  .actions #theme,.actions #glassButton,.actions #help{width:35px}
 }
-@media(max-width:1060px){.actions #help{display:none}}
 @media(max-width:960px){
 
  .actions #theme,.actions #glassButton{min-width:36px}
@@ -402,10 +411,8 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #panel,#inspector{width:min(308px,calc(100% - 24px));--tint:calc(var(--regular-alpha) + (1 - var(--regular-alpha)) * .19 * var(--tint-boost))}
  #panel .panelTitle,#dragbar{padding-block:10px 7px;padding-inline:18px 13px}
  #inside{display:flex}
- #dragbar>span{display:flex}
  .track{padding:9px 11px}
- .sub{gap:5px;margin-top:3px}
- .trackTools button{width:33px;height:33px}#panel .fold{min-width:24px;min-height:34px}
+ .trackTools button{width:33px;height:33px}
  #editbar button{height:39px}
  #pad{height:185px}
  #controls{padding-inline:21px}
@@ -496,7 +503,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 @media(min-width:800px) and (max-width:959px){
  #showInspect{top:7px;bottom:auto;min-height:40px}
  #inspector,#panel{width:274px}
- #dragbar>span{display:flex}
 }
 @media (min-width:600px) and (max-width:799px) and (min-height:601px){
  :root{--f:86px}
@@ -510,22 +516,16 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
    Keep this clearance even if the centre of a window has to scroll. */
 #panel,#inspector{--inset:22px}
 #dragbar{padding:16px 16px 11px var(--inset);gap:5px;min-height:58px;flex:none}
-#dragbar>span{display:flex;align-items:center;justify-content:center;margin-right:12px;width:21px;height:24px;flex:none}
-#dragbar>span svg{width:21px;height:21px}
 #dragbar strong{min-width:0;line-height:1.25}
-#dragbar #close,#dragbar #collapse{min-height:31px;width:31px}
 #controls{padding-inline:var(--inset)}
 #metadata{margin:5px calc(var(--inset) - 6px) 12px;padding-inline:6px;min-height:36px;gap:8px}
 #editbar{padding:17px 0 18px;margin:0 var(--inset);gap:5px;flex:none;align-items:center}
 #editbar button{height:35px;min-width:0;padding-inline:5px}
 #editbar #remove{min-width:31px;margin-left:4px}
 #editbar #remove svg{width:19.5px;height:19.5px}
-#inspector:not(.mini){container-type:size;container-name:inspector}
+#inspector{container-type:size;container-name:inspector}
 @container inspector (max-width:274px){
  #dragbar{padding-left:19px;padding-right:13px;gap:4px}
- #dragbar>span{margin-right:11px;width:19px}
- #dragbar>span svg{width:19px}
- #dragbar #close,#dragbar #collapse{min-height:28px;width:28px}
  #dragbar strong{font-size:15px}
  #meta{font-size:11px}
  #editbar{margin-inline:18px}
@@ -535,8 +535,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 @container inspector (max-width:242px){
  #dragbar strong{font-size:14px;letter-spacing:-.39px}
  #dragbar{padding-inline:16px 12px}
- #dragbar>span{margin-right:10px}
- #dragbar #close,#dragbar #collapse{width:26px}
 }
 @container inspector (max-height:654px){
  
@@ -554,44 +552,37 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #editbar button{height:40px}
 }
 
-/* Captions share the interface type, not the canvas fallback font. */
-#meta,.padCaption{font-family:inherit;font-size:12px;line-height:17px;font-weight:490;text-align:center;color:var(--muted);letter-spacing:-.1px}
-#meta{padding:3px 17px 0;margin-bottom:18px;font-variant-numeric:tabular-nums}
-.padCaption{font-size:11px;line-height:15px;letter-spacing:.045em;font-weight:570;text-transform:uppercase}
+/* Technical line below the position pad. */
+#meta{font-family:inherit;font-size:12px;line-height:17px;font-weight:490;text-align:center;color:var(--muted);letter-spacing:-.1px}
+#meta{padding:4px 12px 0;margin-bottom:16px;text-transform:uppercase;font-variant-numeric:tabular-nums;
+ font-size:11px;font-weight:570;line-height:1.45;letter-spacing:.025em;text-wrap:balance}
+#inspector #dragbar{padding:12px var(--inset) 7px;min-height:48px}
+#dragbar #obj{letter-spacing:-.42px;font-size:17px;font-weight:650}
+#inspector .scope{margin:0 0 6px}
+#inspector .scope button{right:13px;top:-2px;z-index:1}
+@container inspector (max-width:254px){#inside #meta{font-size:10px;letter-spacing:0}}
 .scope{display:grid;gap:7px;justify-items:stretch;margin:0 0 10px}
 .scope button{right:14px;top:-5px}
-#pad{height:clamp(110px,calc(100cqh - 546px),218px)}
+#pad{height:clamp(110px,calc(100cqh - 490px),218px)}
 #dragbar strong{translate:0 calc(var(--optical-y,1px) - 1px)}
 @media(min-width:960px) and (max-width:1300px){
  :root{--ins:clamp(246px,21.35vw,276px)}
 }
 @container inspector (max-height:654px){
- #pad{height:clamp(90px,calc(100cqh - 486px),151px)}
+ #pad{height:clamp(90px,calc(100cqh - 435px),151px)}
  #meta{padding-top:2px;margin-bottom:16px}
  .scope{gap:6px;margin-bottom:9px}
  .ctrl{padding:0}.ctrl input[type=range]{height:22px}
  #controls{padding-block:2px 5px}
 }
 @container inspector (max-width:255px){
- #meta,.padCaption{font-size:11px}
+ #meta{font-size:11px}
 }
 @media(pointer:coarse){
  #inspector .ctrl input[type=range]{height:33px}
  #pad{min-height:135px}
 }
 
-/* Window controls. The hit area extends beyond the visible disc. */
-#dragbar .windowKeys{display:flex;align-items:center;flex:none;gap:0;margin:0 7px 0 -5px}
-#dragbar .windowKeys button{position:relative;isolation:isolate;width:28px;height:32px;min-height:32px;color:#33363d;background:none;padding:0}
-#dragbar .windowKeys button:before{content:'';position:absolute;width:17px;height:17px;border-radius:50%;background:#a1a4ac75;box-shadow:inset 0 0 0 .5px #00000010;z-index:-1}
-#dragbar .windowKeys svg{width:10.7px;height:10.7px;stroke-width:3.7}
-#dragbar .windowKeys #collapse svg{width:11.1px;height:11.1px;stroke-width:3.15}
-.dark #dragbar .windowKeys button{color:#191a1e}
-.dark #dragbar .windowKeys button:before{background:#aaadb4bc}
-#inspector:is(.keyWindow,:focus-within,:has(.windowKeys:hover)) #close:before{background:#ff453a}
-#inspector:is(.keyWindow,:focus-within,:has(.windowKeys:hover)) #collapse:before{background:#ffbf23}
-#inspector:is(.keyWindow,:focus-within,:has(.windowKeys:hover)) #close{color:#8c1007}
-#inspector:is(.keyWindow,:focus-within,:has(.windowKeys:hover)) #collapse{color:#955506}
 #dragbar strong{text-align:left}
 .transport{align-items:center}
 #play{min-height:44px;height:44px;min-width:44px}
@@ -603,10 +594,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #play,#stop{height:40px;min-height:40px}
  #play .playGlyph svg,#play .pauseGlyph svg{width:22px;height:22px}
  #stop svg{width:19px;height:19px}
-}
-@media(pointer:coarse){
- #dragbar .windowKeys button{width:33px;height:38px}
- #dragbar .windowKeys button:before{width:19px;height:19px}
 }
 
 /* Wordmark and optical alignment at compact widths. */
@@ -656,11 +643,11 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 button, .language, #content select, #content input[type=file]{transform-origin:50% 50%;-webkit-touch-callout:none;touch-action:none}
 button.held, .language.held, #content .held{z-index:12}
 button.held:not(#showInspect,#reset){position:relative}
-button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
+button.held:not(#play,#stop,#theme,.pick,.primary,.on){
  background-color:#ffffffb5;
  box-shadow:0 2px 9px #19243c17,inset 0 .7px 1.5px #ffffffe6
 }
-.dark button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
+.dark button.held:not(#play,#stop,#theme,.pick,.primary,.on){
  background-color:#646466e8;
  box-shadow:0 2px 9px #06080a2b,inset 0 .8px 1px #ffffff73,inset 0 -.5px 1px #ffffff35
 }
@@ -692,7 +679,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  .transport :is(#stop,#play).tapped:before{animation:none}
 }
 
-/* Only the track list participates in its anchored resize gesture. */
+/* Hide controls temporarily when a short viewport cannot fit them. */
 [data-park]{display:none!important}
 #room>aside{min-width:0;min-height:0;max-width:100%;max-height:100%}
 
@@ -702,8 +689,6 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 #meterDesk .masterGain{flex:none}
 #panel .panelTitle,.meterNav{flex:none}
 #room .moving{will-change:left,top}
-#panel.moving{box-shadow:none}
-#panel.moving .grip:before{z-index:10}
 @media(max-width:620px){
 
  #room:has(#showInspect:not([hidden])) #hud{left:calc(50% - 68px)}
@@ -725,12 +710,18 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 
 .autoScroll{scrollbar-width:none!important}
 .autoScroll::-webkit-scrollbar{display:none;width:0;height:0}
-.indicator{position:absolute;right:0;width:12px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity var(--time-scrollOut) ease-out}
+.indicator{position:absolute;right:0;width:17px;z-index:6;pointer-events:none;touch-action:none;opacity:0;transition:opacity var(--time-scrollOut) ease-out}
 .indicator i{display:block;position:relative;width:100%;pointer-events:auto;touch-action:none;cursor:grab}
-.indicator i::after{content:"";position:absolute;inset:0;margin:0 auto;border-radius:20px;width:3.5px;background:currentColor}
-.indicator.lit{opacity:.38;transition-duration:.11s}
+/* barrita.mov: a fixed right tangent, 6 to 16 source pixels. The
+   independent Y transform continues to handle pull and compression. */
+.indicator i::after{content:"";position:absolute;top:0;bottom:0;right:4.5px;
+ border-radius:20px;width:3px;background:currentColor;
+ transition:width 174ms cubic-bezier(.22,.64,.32,1)}
+.indicator.pressed i::after{width:8px;transition:width 120ms cubic-bezier(.21,.73,.32,1)}
+.indicator.pressed i{cursor:grabbing}
+.indicator.lit{opacity:.45;transition-duration:.11s}
 .indicator:active i{cursor:grabbing}
-.indicator:hover{opacity:.6}
+@media(hover:hover){.indicator:hover{opacity:.5}}
 /* Asymmetric half-second color change. The live appearance glyph gets
    its own layer so the old icon never ghosts across the rotating core. */
 @keyframes newSurface{from{opacity:0}to{opacity:1}}
@@ -748,7 +739,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
   transition-timing-function:var(--theme-curve);transition-duration:var(--time-theme)
  }
 }
-#room #add2,#menu,#showInspect{background:var(--coat)}
+#menu,#showInspect{background:var(--coat)}
 .circleKey.held,#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
 .language,#mode,select,#content select{touch-action:manipulation}
 @media(prefers-reduced-transparency:reduce){
@@ -779,7 +770,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
 }
 .autoScroll.underTop:is(#tracks,#inside,#content,.meterBody){--up:11px}
 .autoScroll.underBottom:is(#tracks,#inside,#content,.meterBody){--down:11px}
-.autoScroll.scrollable :is(.pick,button:not(.fold),select){touch-action:pan-y}
+.autoScroll.scrollable :is(.pick,button,select){touch-action:pan-y}
 
 /* Altura de botón rectangular flotante. One rail height per environment. */
 :root{
@@ -805,11 +796,11 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on,#close,#collapse){
  min-width:var(--diametro-boton-flotante);min-height:var(--diametro-boton-flotante);
  border-radius:50%;margin:0;padding:0;gap:0;color:var(--ink);background:var(--coat)
 }
-.bar .circleKey:is(#add,#export){-webkit-backdrop-filter:none;backdrop-filter:none}
-.bar .circleKey:is(#add,#export) svg,#room .sideKey svg{
+.bar .circleKey:is(#add,#export,#languageKey,#add2){-webkit-backdrop-filter:none;backdrop-filter:none}
+.bar .circleKey:is(#add,#export) svg,.bar .utilityKey svg{
  width:min(24px,calc(var(--diametro-boton-flotante) * .56));height:min(24px,calc(var(--diametro-boton-flotante) * .56))
 }
-#room .sideKey.language svg{width:min(25px,calc(var(--diametro-boton-flotante) * .58));height:min(25px,calc(var(--diametro-boton-flotante) * .58))}
+.bar .utilityKey.language svg{width:min(25px,calc(var(--diametro-boton-flotante) * .58));height:min(25px,calc(var(--diametro-boton-flotante) * .58))}
 @media(max-width:520px){.bar .actions :is(#theme,#glassButton){min-width:35px;width:35px}}
 @media(max-width:368px){.bar .actions :is(#theme,#glassButton){min-width:30px;width:30px}}
 @media(max-width:335px){.bar .actions :is(#theme,#glassButton){min-width:27px;width:27px}}
@@ -857,20 +848,21 @@ footer .transport #loop.on svg{translate:0 0}
 #modal[data-info]>.grip{display:none}
 #modal[data-info]>.panelTitle{cursor:default;touch-action:auto}
 #modal{position:fixed;inset:0;margin:auto}
-#modal::backdrop{transition:background-color var(--time-close) linear,backdrop-filter var(--time-close) linear}
-#modal[data-leaving]::backdrop{background-color:transparent;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+#modal::backdrop{transition:opacity var(--time-close) linear}
+#modal[data-leaving]::backdrop{opacity:0}
 :is(#room>aside,#meterDesk)[hidden][data-leaving]{display:flex!important}
 [data-leaving],[data-leaving] *{pointer-events:none!important}
 .indicator.pending{transition:none;opacity:0}
 .indicator.lit.hint{transition:opacity var(--time-scrollFade) ease-in-out}
 .indicator.pending i{pointer-events:none}
 @media(prefers-reduced-motion:reduce){
- .indicator,.indicator.lit,.indicator.lit.hint,#modal::backdrop{transition:none}
+ .indicator,.indicator.lit,.indicator.lit.hint,.indicator i::after,
+ .indicator.pressed i::after,#modal::backdrop{transition:none}
 }
 
 /* Óptica de borde → Efecto frosted → contenido → reflejo especular.
    Blur the composite in one pass, with no separately filtered inner panel. */
- :root:not([data-solid]) #room :is(.opticalSurface,#room #add2.opticalSurface,#showInspect.opticalSurface){
+ :root:not([data-solid]) #room :is(.opticalSurface,#showInspect.opticalSurface){
   background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate
  }
  .opticalSurface>.optical{z-index:-2}
@@ -891,7 +883,7 @@ footer .transport #loop.on svg{translate:0 0}
  :root:not([data-solid]) .opticalSurface.plainBelow::before{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 @media(prefers-reduced-motion:no-preference){
- .track,.track .num,.track .pick,.trackTools button,.windowKeys button::before,
+ .track,.track .num,.track .pick,.trackTools button,
  .meterNav button,#editbar button,#levels #peak{
   transition:color var(--time-tint) var(--color-curve),background-color var(--time-tint) var(--color-curve)
  }
@@ -904,15 +896,22 @@ footer .transport #loop.on svg{translate:0 0}
  width:calc(100% + 2 * var(--bleed));height:calc(100% + 2 * var(--bleed));
  filter:saturate(var(--saturation,134%)) blur(var(--blur))
 }
-:root:not([data-solid]) .sceneComposite:has(>.sceneFrost:not([hidden]))::before{
- -webkit-backdrop-filter:none;backdrop-filter:none
+/* The outer shadows and specular borders stay put as the thumb moves.
+   Restore the two costly inset highlights with the final full-size film. */
+:root[data-tuning] :is(.glass,nav,.actions,#menu,#hud){
+ box-shadow:var(--outer-shadow);transition-property:background-color,color
 }
+.sceneFrost canvas:has(+.filmSample){display:none}
+.sceneFrost canvas.filmSample{inset:0;width:100%;height:100%;filter:none}
+/* A single local mask clips both tint and diffusion. */
+.sceneFrost::after{content:"";position:absolute;inset:0;background:var(--coat)}
+:root:not([data-solid]) .sceneComposite:has(>.sceneFrost:not([hidden]))::before{content:none}
 
 /* At maximum clarity a large surface keeps only a light interior film.
    The mask belongs to the frost, never to the refracted scene. Each of
    the six sections measures distance to the same rounded contour. */
 :root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk,#glassPanel,#modal)::before,
-:root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk)>.sceneFrost{
+:root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk,#glassPanel,#modal)>.sceneFrost{
  --r:var(--radius);
  --span:calc(100% - var(--r) * 2);
  --clear:var(--lip-width);
@@ -932,15 +931,17 @@ footer .transport #loop.on svg{translate:0 0}
  -webkit-mask:var(--film);mask:var(--film)
 }
 
-/* WebKit fallback for overlay surfaces. The SVG filter affects
-   just the panel bounds and remains off during normal editing. */
-[data-under-glass]{filter:url(#underGlass);background-color:#e5e6e8}
-.dark [data-under-glass]{background-color:#191a1c}
-:root:has([data-under-glass]) :is(#glassPanel,#modal,#meterDesk)::before{
- -webkit-backdrop-filter:none;backdrop-filter:none
+/* An overlay clips its own frost and edge to the same rounded box.
+   The playback and room layers remain unfiltered siblings. */
+:is(#meterDesk,#glassPanel,#modal)>.optical{z-index:-2;border-radius:inherit}
+#glassPanel{isolation:isolate;overflow:hidden}
+/* Panels outside the scene still need a surface over the mixer. */
+:root:not([data-solid]) :is(#meterDesk,#glassPanel,#modal).sceneComposite.plainBelow{
+ background:var(--stage,#e5e6e8)
 }
-
-
+.dark{--stage:#191a1c}
+.bar{z-index:15}
+.bar:has(#glassPanel:not([hidden])){z-index:34}
 /* Meter overlay. Both horizontal edges are supplied by positionMeter().
    The scrolling middle keeps additional measurements available at any height. */
 #meterDesk{
@@ -981,4 +982,49 @@ footer .transport #loop.on svg{translate:0 0}
  #meterDesk .stripArea{min-height:75px;flex-basis:75px}
  #meterDesk .panelTitle{padding-block:1px}
  #meterDesk .meterNav button{min-height:25px}
+}
+
+
+/* The two circular utilities are permanent header controls. Only the
+   track list responds to the sidebar toggle. */
+.bar .rightKeys{flex:none}
+.bar .utilityKey{position:relative}
+@media(max-width:1030px){
+ .bar nav{position:relative;left:auto;transform:none;margin:0;flex:none}
+ .bar .rightKeys{gap:8px}
+}
+@media(max-width:755px){
+ .bar nav button{font-size:0;min-width:41px;padding:0;gap:0}
+ .bar nav button svg{display:block}
+ .bar .rightKeys{gap:6px}
+}
+@media(max-width:630px) and (min-height:456px), (max-width:469px){
+ :root{--h:112px}
+ .bar{display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr 1fr;
+  row-gap:8px;padding-block:8px;align-items:center}
+ .bar .workspaceTitle{min-width:0;gap:10px}
+ .bar .brand{position:static;transform:none;font-size:16px;letter-spacing:-.55px}
+ .bar .brand small{display:block;margin:2px 0 0 .4px;font-size:10.5px}
+ .bar .rightKeys{grid-area:2/1/3/3;justify-content:space-between;gap:4px}
+ .bar .actions{min-width:calc(var(--diametro-boton-flotante) * 2.6);justify-content:space-around}
+ .bar .actions :is(#theme,#glassButton,#help){width:var(--diametro-boton-flotante);min-width:0}
+ .bar .actions button:has(svg:only-child){width:calc(var(--diametro-boton-flotante) - 6px)}
+}
+@media(min-width:410px) and (max-width:630px) and (min-height:456px){
+ .bar nav button{font-size:12px;gap:6px;padding-inline:11px}
+ .bar .rightKeys{justify-content:center;gap:clamp(9px,3.4vw,22px)}
+}
+@media(max-width:368px) and (min-height:601px){
+ :root{--h:102px}
+}
+@media(max-height:600px) and (max-width:630px) and (min-height:456px), (max-width:469px) and (max-height:455px){
+ :root{--h:93px}
+ .bar{row-gap:5px;padding-block:6px}
+}
+@media(min-width:470px) and (max-width:630px) and (max-height:455px){
+ .bar .brand{display:none}
+ .bar nav button{font-size:12px;gap:5px;padding-inline:9px}
+}
+@media(min-width:470px) and (max-width:565px) and (max-height:455px){
+ .bar nav button{font-size:0;gap:0;padding:0;min-width:34px}
 }

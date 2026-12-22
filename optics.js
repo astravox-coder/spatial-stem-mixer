@@ -13,12 +13,11 @@ const Optics=(()=>{
   '--glass-alpha':.021+.652*f+.17*t,'--regular-alpha':.125+.56*f+.16*t,
   '--film-cover':Motion.smooth(f/.42),'--lip-width':profile.width+'px',
   '--tint-boost':Motion.smooth(f/.28),'--saturation':(100+34*Motion.smooth(f/.38))+'%',
-  '--fog':f,'--frost':t,'--unlit':.11+.52*f
  });
  let amount=24;
  try{const v=localStorage.getItem('spatialTint');if(v!==null&&Number.isFinite(+v))amount=clamp(+v,0,100)}catch{}
  const layers=[],native=[],surfaces=new Map();
- let power=1,scheduleId=0,sceneVersion=0;
+ let power=1,scheduleId=0,sceneVersion=0,tintFrame=0,commitTimer=0;
  function ray(s){
   const a=clamp(s,0,.9999),angle=Math.asin(a);
   return Math.tan(angle-Math.asin(a/1.5))*(.65+.48*Math.sqrt(1-a*a))
@@ -65,20 +64,12 @@ const Optics=(()=>{
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
  svg.setAttribute('aria-hidden','true');svg.style='position:fixed;width:0;height:0;pointer-events:none';
  document.body.append(svg);
- function lensTexture(el,w,h,film=false){
+ function lensTexture(el,w,h){
   const r=Math.min(w/2,h/2,parseFloat(getComputedStyle(el).borderRadius)),mapping=map(w,h,r);
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const ctx=c.getContext('2d'),im=ctx.createImageData(w,h),a=im.data;
-  // RG encode refraction. In the compositor fallback, B is the frost mask
-  // and A is the silhouette. Resizing alone invalidates the texture.
-  for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j+=4){
-   a[j]=a[j+1]=128;a[j+3]=255;
-   if(film){
-    const u=Math.max(0,Math.abs(x+.5-w/2)-w/2+r),v=Math.max(0,Math.abs(y+.5-h/2)-h/2+r);
-    const d=r-Math.sqrt(u*u+v*v);
-    a[j+2]=255*Motion.smooth((d-profile.width)/10);a[j+3]=255*clamp(d+.5,0,1)
-   }
-  }
+  // Zero displacement throughout the interior.
+  for(let j=0;j<a.length;j+=4){a[j]=a[j+1]=128;a[j+3]=255}
   for(let i=0;i<mapping.length;i+=stride){
    const k=(mapping[i]+mapping[i+1]*w)*4;
    a[k]+=mapping[i+2]*10;a[k+1]+=mapping[i+3]*10
@@ -100,51 +91,10 @@ const Optics=(()=>{
  // Keep a full backing sheet only for browsers that composite the frost
  // here. Other browsers sample small crops under the refractive edges.
  const sheet=document.createElement('canvas'),read=sheet.getContext('2d',{willReadFrequently:true,alpha:false});
- const needsComposite=!('filter' in read);
- // Some WebKit compositors report backdrop support but skip content in
- // other stacking contexts. Apply the glass locally to the underlying
- // image while an overlay is open. The playback bar stays independent.
- let pane,under,underKey='',texKey='';
- function projectPanel(){
-  const el=$('modal').open?$('modal'):!$('glassPanel').hidden?$('glassPanel'):$('meterDesk');
-  const floor=$('room').hidden?$('pair'):$('room');
-  if(reduced.matches||el.hidden||!el.offsetWidth||floor!==under||el.hasAttribute('data-leaving')){
-   under?.removeAttribute('data-under-glass');under=null;underKey='';
-   if(reduced.matches||el.hidden||!el.offsetWidth||el.hasAttribute('data-leaving'))return
-  }
-  if(!pane){
-   pane=document.createElementNS(ns,'filter');pane.id='underGlass';
-   pane.setAttribute('color-interpolation-filters','sRGB');
-   pane.innerHTML='<feImage preserveAspectRatio="none" result="rays"/>'+
-    '<feDisplacementMap in="SourceGraphic" in2="rays" xChannelSelector="R" yChannelSelector="G" result="bend"/>'+
-    '<feComposite in="bend" in2="rays" operator="in" result="lip"/>'+
-    '<feMerge result="clear"><feMergeNode in="SourceGraphic"/><feMergeNode in="lip"/></feMerge>'+
-    '<feGaussianBlur in="clear" result="fog"/><feColorMatrix in="rays" type="matrix" result="coat"/>'+
-    '<feComposite in="fog" in2="coat" operator="in" result="film"/>'+
-    '<feMerge><feMergeNode in="clear"/><feMergeNode in="film"/></feMerge>';
-   svg.append(pane)
-  }
-  const b=el.getBoundingClientRect(),w=el.clientWidth,h=el.clientHeight;
-  const key=[el.id,w,h].join(),pos=[key,b.x,b.y,b.width,b.height,amount].join();
-  if(el.getAnimations().some(anim=>anim.playState==='running'))schedule();
-  if(pos===underKey)return;
-  underKey=pos;
-  const [image,bend,,,blur,mask]=pane.children;
-  if(key!==texKey){
-   image.setAttribute('href',lensTexture(el,w,h,true));texKey=key
-  }
-  // WebKit locates primitives in viewport space, including the app bar.
-  const a=Motion.smooth(amount/42),f=amount/100,sd=2.95+12*f+11*f*f+4.2*Motion.smooth(f/.28);
-  const inset=Math.ceil(sd*3+2);
-  for(const [attr,n] of Object.entries({x:b.x,y:b.y,width:b.width,height:b.height})){
-   image.setAttribute(attr,n);bend.setAttribute(attr,n);
-   blur.setAttribute(attr,n+(attr==='x'||attr==='y'?-inset:2*inset))
-  }
-  bend.setAttribute('scale',power*25.5);
-  blur.setAttribute('stdDeviation',sd);
-  mask.setAttribute('values','0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 '+(1-a)+' '+a+' 0');
-  under=floor;under.setAttribute('data-under-glass','')
- }
+ const needsComposite=!('filter' in read)||CSS.supports('-webkit-touch-callout','none');
+ // All effects belong to the window they decorate. The WebKit edge
+ // sampler uses the difference of two client rects, so header height,
+ // safe-area insets and zoom never enter as an extra offset.
  let sceneKey='';
  function background(ox,oy,w,h,dx,dy,bounds,pad){
   const W=cv.width,H=cv.height,base=darkMode?'#191a1c':'#e5e6e8';
@@ -177,7 +127,8 @@ const Optics=(()=>{
  }
  function composite(L,w,h,k,ox,oy,dx,dy){
   const {image,paint:p,clip,c}=L;
-  const inset=Math.ceil((4+amount*.29)*2.7*k),pad=inset/k+'px';
+  // A fixed overscan keeps the image buffer stable as the tint changes.
+  const inset=Math.ceil((L.large?68:48)*k),pad=inset/k+'px';
   const W=w+2*inset,H=h+2*inset;
   if(image.width!==W||image.height!==H){
    image.width=W;image.height=H;image.style.setProperty('--bleed',pad)
@@ -185,9 +136,47 @@ const Optics=(()=>{
   p.fillStyle=darkMode?'#191a1c':'#e5e6e8';p.fillRect(0,0,W,H);
   p.drawImage(sheet,ox-inset*dx,oy-inset*dy,W*dx,H*dy,0,0,W,H);
   p.drawImage(c,inset,inset);
-  clip.hidden=false
+  clip.hidden=false;
+  if(L.live)endPreview(L)
  }
- function clearLayer(L){L.c.hidden=true;if(L.clip)L.clip.hidden=true;L.key=null}
+ // During a tint gesture, blend the two closest samples of the current
+ // surface. Each level reuses the previous one at half size. We never
+ // read pixels back or run a variable full-resolution blur per input.
+ function previewFrost(L,styles){
+  if(!L.clip||L.clip.hidden)return;
+  if(!L.live){
+   const c=document.createElement('canvas');
+   c.className='filmSample';L.clip.append(c);
+   const d=Math.min(2,devicePixelRatio||1);
+   c.width=Math.ceil(L.c.width/d);c.height=Math.ceil(L.c.height/d);
+   L.live={c,ctx:c.getContext('2d',{alpha:false}),levels:[L.image],d}
+  }
+  const {c,ctx,levels,d}=L.live;
+  let r=parseFloat(styles[L.large?'--regular-blur':'--clear-blur']);
+  if(L.overlay)r+=L.el===$('meterDesk')?3+6*styles['--tint-boost']:1.8+4.2*styles['--tint-boost'];
+  const level=clamp(Math.log2(Math.max(1,2*d*r)),0,7),low=Math.floor(level),high=Math.ceil(level);
+  while(levels.length<=high){
+   const a=levels.at(-1),b=document.createElement('canvas');
+   b.width=Math.max(1,Math.ceil(a.width/2));b.height=Math.max(1,Math.ceil(a.height/2));
+   b.getContext('2d',{alpha:false}).drawImage(a,0,0,b.width,b.height);levels.push(b)
+  }
+  const w=L.c.width/L.image.width,h=L.c.height/L.image.height;
+  function pass(a,opacity){
+   ctx.globalAlpha=opacity;
+   ctx.drawImage(a,(1-w)*a.width/2,(1-h)*a.height/2,w*a.width,h*a.height,0,0,c.width,c.height)
+  }
+  pass(levels[low],1);
+  if(high!==low)pass(levels[high],level-low)
+ }
+ function endPreview(L){
+  if(!L.live)return;
+  // Release the temporary backing stores promptly on memory-limited iPads.
+  L.live.c.remove();
+  L.live.c.width=0;
+  for(const level of L.live.levels)if(level!==L.image)level.width=0;
+  L.live=null
+ }
+ function clearLayer(L){endPreview(L);L.c.hidden=true;if(L.clip)L.clip.hidden=true;L.key=null}
  // Bilinear samples from the composited room. No DOM snapshots, solid
  // highlights or object-specific sprites are added to the glass.
  function tap(rgb,src,w,h,x,y,weight){
@@ -199,7 +188,9 @@ const Optics=(()=>{
  function renderSurface(L,room){
   const {el,c,ctx}=L;
   if(reduced.matches||!el.offsetWidth||!el.offsetHeight||!room.width||!room.height){clearLayer(L);return}
-  const b=el.getBoundingClientRect(),x=b.left-room.left,y=b.top-room.top;
+  // An exiting pane carries its last local sample as it shrinks.
+  if(el.closest('[data-leaving]'))return;
+  const b=Windows.surfaceRect(el),x=b.left-room.left,y=b.top-room.top;
   const bounds=window.roomBounds;
   const reach=profile.width*profile.reach*profile.outer+1;
   const plain=bounds&&(x+b.width+reach<bounds[0]||y+b.height+reach<bounds[1]||x-reach>bounds[2]||y-reach>bounds[3]);
@@ -210,7 +201,7 @@ const Optics=(()=>{
   }
   const k=Math.min(2,devicePixelRatio||1),w=Math.round(el.offsetWidth*k),h=Math.round(el.offsetHeight*k);
   if(w<2||h<2)return;
-  const key=[sceneVersion,x,y,b.width,b.height,w,h,amount,darkMode].join();
+  const key=[sceneVersion,x,y,b.width,b.height,w,h,power,darkMode].join();
   c.hidden=false;if(L.key===key)return;L.key=key;
   if(!L.map||c.width!==w||c.height!==h){
    c.width=w;c.height=h;
@@ -262,15 +253,14 @@ const Optics=(()=>{
    ctx.putImageData(L.im,0,0,0,s,s,h-2*s);
    ctx.putImageData(L.im,0,0,w-s,s,s,h-2*s)
   }
-  if(L.clip){
-   if(amount||L.large)composite(L,w,h,k,ox,oy,dx,dy);
-   else L.clip.hidden=true
-  }
+  if(L.clip)composite(L,w,h,k,ox,oy,dx,dy)
  }
  function render(){
   scheduleId=0;
-  if(needsComposite)projectPanel();
-  if(!cv.width||$('room').hidden)return;
+  if(!cv.width||$('room').hidden){
+   for(const item of layers)if(item.overlay){clearLayer(item);item.el.classList.add('plainBelow')}
+   return
+  }
   const room=cv.getBoundingClientRect();
   for(const item of layers)renderSurface(item,room)
  }
@@ -278,36 +268,64 @@ const Optics=(()=>{
   if(changed===true)sceneVersion++;
   if(!scheduleId)scheduleId=requestAnimationFrame(render)
  }
- function apply(value){
+ // CSS handles the live tint and frost. Read and resample the source
+ // only when the gesture settles, or if the underlying scene changes.
+ // The 3D canvas and the glyphs do not depend on the glass level.
+ function tintStyles(live=false){
+  tintFrame=0;
+  const f=amount/100;
   root.toggleAttribute('data-solid',reduced.matches);
-  amount=clamp(+value,0,100);
-  const f=amount/100,t=f*f;
   root.toggleAttribute('data-clear-edge',!reduced.matches&&f<.42);
-  power=reduced.matches?0:profile.reach-.64*f;
-  const vars=frosted(f,t);
-  for(const [name,v] of Object.entries(vars))root.style.setProperty(name,v);
+  const styles=frosted(f);
+  if(live&&needsComposite&&!reduced.matches){
+   root.toggleAttribute('data-tuning',true);
+   for(const L of layers)previewFrost(L,styles)
+  }
+  for(const [name,v] of Object.entries(styles))root.style.setProperty(name,v);
+  $('glassAmount').setAttribute('aria-valuetext',amount+' %')
+ }
+ function settleTint(){
+  clearTimeout(commitTimer);commitTimer=0;
+  if(tintFrame){cancelAnimationFrame(tintFrame);tintStyles()}
+  if(needsComposite){
+   root.removeAttribute('data-tuning');
+   for(const L of layers)endPreview(L)
+  }
+  const next=reduced.matches?0:profile.reach-.64*amount/100;
+  if(next===power)return;
+  power=next;
   for(const L of native)$(L.id)?.lastElementChild?.setAttribute('scale',power*25.5);
-  $('glassAmount').value=amount;$('glassAmount').style.setProperty('--v',amount+'%');
-  $('glassAmount').setAttribute('aria-valuetext',amount+' %');
-  schedule();draw()
+  schedule()
+ }
+ function preview(value,held=false){
+  amount=clamp(+value,0,100);
+  if(!tintFrame)tintFrame=requestAnimationFrame(()=>tintStyles(true));
+  clearTimeout(commitTimer);commitTimer=held?0:setTimeout(settleTint,450)
+ }
+ function apply(value){
+  amount=clamp(+value,0,100);
+  $('glassAmount').value=amount;
+  if(tintFrame)cancelAnimationFrame(tintFrame);
+  tintStyles();settleTint();schedule()
  }
  function init(){
-  for(const el of document.querySelectorAll('#hud,#tools,#trackBody,#add2,.language,#inspector,#showInspect')){
+  const observe=new ResizeObserver(()=>schedule()),watch=new MutationObserver(()=>schedule());
+  function attach(el,overlay){
    const c=document.createElement('canvas');
    el.classList.add('opticalSurface');c.className='optical';c.setAttribute('aria-hidden','true');c.hidden=true;el.append(c);
    const ctx=c.getContext('2d');
-   const L={el,c,ctx,large:el.matches('#trackBody,#inspector')};layers.push(L);
+   const L={el,c,ctx,overlay,large:overlay||el.matches('#trackBody,#inspector')};layers.push(L);
    if(needsComposite)addComposite(L);
-   new ResizeObserver(()=>schedule()).observe(el)
+   observe.observe(el)
   }
-  if(needsComposite){
-   const observe=new ResizeObserver(()=>schedule()),watch=new MutationObserver(()=>schedule());
-   for(const el of [$('glassPanel'),$('meterDesk'),$('modal')]){
-    observe.observe(el);
-    watch.observe(el,{attributes:true,attributeFilter:['hidden','open','data-leaving']})
+  for(const el of document.querySelectorAll('#hud,#tools,#trackBody,#inspector,#showInspect'))attach(el,false);
+  for(const el of document.querySelectorAll('#glassPanel,#meterDesk,dialog')){
+   if(needsComposite||!window.chrome){
+    attach(el,true);
+    watch.observe(el,{attributes:true,attributeFilter:['hidden','open','data-leaving']});
+    continue
    }
-  }else if(window.chrome)for(const el of document.querySelectorAll('#glassPanel,#meterDesk,dialog')){
-   // A backdrop filter on the parent would isolate its own frost layer.
+   // Chromium can also refract HTML content behind the popover.
    const underlay=document.createElement('div');
    underlay.className='htmlLens';underlay.setAttribute('aria-hidden','true');el.append(underlay);
    const L={el,id:'optic'+native.length};
@@ -319,8 +337,9 @@ const Optics=(()=>{
   apply(amount)
  }
  function save(){
+  settleTint();
   try{localStorage.setItem('spatialTint',amount)}catch{}
  }
  function flush(){if(scheduleId)cancelAnimationFrame(scheduleId);sceneVersion++;render()}
- return {ray,map,edge:map,band,bridge,profile,frosted,init,schedule,flush,apply,save,get power(){return power},get tint(){return amount}}
+ return {ray,map,edge:map,band,bridge,profile,frosted,init,schedule,flush,preview,apply,save,get power(){return power},get tint(){return amount}}
 })();

@@ -37,7 +37,6 @@ pistas|tracks|faixas
 Sesión|Session|Sessão
 Deshacer edición|Undo edit|Desfazer edição
 Rehacer edición|Redo edit|Refazer edição
-Expandir inspector|Expand inspector|Expandir inspetor
 Restablecer transparencia|Reset transparency|Redefinir transparência
 Tinte del vidrio|Glass tint|Tonalidade do vidro
 Transparente|Clear|Transparente
@@ -45,12 +44,10 @@ Tintado|Tinted|Tonalizado
 Modo claro|Light mode|Modo claro
 Zoom|Zoom|Zoom
 Tiempo restante|Time remaining|Tempo restante
-Mostrar forma de onda|Show waveform|Mostrar forma de onda
 Vista cenital|Top view|Vista superior
 Añadir pistas|Add tracks|Adicionar faixas
 Silenciar|Mute|Silenciar
 Solo|Solo|Solo
-Controles de pista|Track controls|Controles da faixa
 Selección múltiple|Multi-select|Seleção múltipla
 Perspectiva 3D|3D perspective|Perspectiva 3D
 Vista superior|Top view|Vista superior
@@ -66,10 +63,6 @@ Objetos|Objects|Objetos
 objetos|objects|objetos
 Acercar|Zoom in|Ampliar
 Alejar|Zoom out|Reduzir
-Frente|Front|Frente
-Atrás|Rear|Trás
-Plegar inspector|Collapse inspector|Recolher inspetor
-Ocultar inspector|Hide inspector|Ocultar inspetor
 Inspector|Inspector|Inspetor
 Posición horizontal|Horizontal position|Posição horizontal
 Restablecer posición y nivel|Reset position and level|Redefinir posição e nível

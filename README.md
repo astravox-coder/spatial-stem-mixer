@@ -1,4 +1,4 @@
-# Dolby Renderer by astravox · 1.8
+# Dolby Renderer by astravox · 1.9
 
 Proyecto web independiente de astravox, sin afiliación ni certificación de Dolby Laboratories.
 
@@ -8,11 +8,11 @@ Aplicación web local para mezclar hasta 72 pistas mono o estéreo. La demo dura
 
 Elige la vista frontal, cenital o 3/4 para mover la cámara con una transición breve. Arrastra el fondo para tomar el control. El botón de altavoces muestra las bocinas con un rebote del 7 % y las oculta con un fundido. La sala respeta la preferencia del sistema de reducir el movimiento.
 
-La posición de cada esfera sigue el gesto con precisión subpíxel. El suavizado visual no altera los valores del motor de mezcla. Las letras de las paredes se dibujan en negrita con la tipografía de la interfaz.
+Para mover un objeto, arrastra su esfera con el dedo, el lápiz o el ratón. En perspectiva y vista cenital se mueve en el plano horizontal. En la vista frontal el gesto controla también la elevación. Puedes tomar cualquiera de los dos canales de una pareja estéreo. La posición sigue el gesto con precisión subpíxel. El suavizado visual conserva los valores de la mezcla.
 
-## Cabeza de escucha · 1.8
+## Cabeza de escucha
 
-La sala carga directamente el archivo `HEAD.glb` suministrado para esta versión. La escena activa del GLB utiliza una malla de 23 957 vértices y 47 362 triángulos. La luz acompaña a la cámara al girar la vista. La superficie proyectada determina las sombras de contacto y la ocultación de los elementos de la sala.
+La sala carga directamente el archivo `HEAD.glb` de la versión 1.8. La escena activa del GLB utiliza una malla de 23 957 vértices y 47 362 triángulos. La luz acompaña a la cámara al girar la vista. La superficie proyectada determina las sombras de contacto y la ocultación de los elementos de la sala.
 
 El módulo local `visual.wasm` calcula cuatro muestras por píxel para suavizar los bordes incluso durante el giro. La cabeza comparte los grises fríos de las bocinas. La luz de cámara acentúa los relieves sin proyectar una sombra artificial sobre el piso. Si el navegador no puede ejecutar el módulo, la aplicación utiliza el renderizador de JavaScript.
 
@@ -22,28 +22,29 @@ Los números de pista se desvanecen cuando se acercan a la cabeza desde arriba o
 
 Consulta [Recursos de interfaz](RECURSOS.md) para conocer los nombres de los gestos, sus duraciones y las variables compartidas.
 
-- Los números de pista se centran según el contorno de las cifras. La esfera seleccionada cambia gradualmente a azul y sus letras a blanco. A 0° de anchura, L y R comparten la misma esfera. Las líneas estéreo terminan en el contorno de cada esfera.
+- Cada pista seleccionada tiene un número blanco sobre fondo azul. El número aparece con un rebote del 7 %, se recoloca para evitar colisiones y se desvanece al deseleccionar. Con selección múltiple se muestra un número por pista. El pequeño círculo del suelo marca la posición horizontal de cada esfera. El enlace estéreo y su halo pasan de blanco a azul con la selección. A 0° de anchura, L y R comparten la misma esfera.
 - Al finalizar sin bucle, la barra queda llena. La próxima reproducción comienza desde el inicio. Detener vuelve a cero.
 - El botón de ayuda abre una ventana fija. La reproducción puede continuar mientras consultas la guía. El ajuste de vidrio también se abre sobre los paneles.
 - Los menús de idioma, monitoreo y demás selectores pertenecen al sistema. Los controles se pliegan hacia su origen.
-
 - Pulsa el icono de cuadrados superpuestos para ajustar el vidrio. A la izquierda se ve más la sala. A la derecha el cristal tiene más tinte y desenfoque. La franja óptica mide hasta 10,9 px. En el extremo transparente los controles pequeños quedan sin desenfoque. Las ventanas grandes conservan un ligero velo que se funde hacia sus bordes. Al acercar una esfera al borde se ve cómo su reflejo se comprime y se une a ella. El botón con el círculo dividido cambia el tema de toda la interfaz en unos 485 ms. El símbolo completa el giro en unos 900 ms.
-- Toca un botón para ver el rebote del 7 %. Mantén pulsado y arrastra en cualquier dirección para estirarlo. El lado opuesto se mantiene cerca del origen y la resistencia aumenta progresivamente. El deslizador responde a la velocidad del gesto. Al mover un objeto en la sala o en el radar, los deslizadores que cambian de valor muestran el mismo efecto. La interfaz respeta las preferencias del sistema de reducir movimiento y transparencia en navegadores compatibles.
+- Toca un botón para ver el rebote del 7 %. La mayoría de los botones se estiran al mantenerlos pulsados y arrastrarlos. Reproducir, detener y repetir se mantienen en su sitio. El lado opuesto se mantiene cerca del origen y la resistencia aumenta progresivamente. El deslizador responde a la velocidad del gesto. Al mover un objeto en la sala o en el radar, los deslizadores que cambian de valor muestran el mismo efecto. La interfaz respeta las preferencias del sistema de reducir movimiento y transparencia en navegadores compatibles.
 - Para buscar un pasaje, arrastra a partir de cualquier lugar de la barra. El avance se calcula desde la posición de reproducción actual. Un toque sin desplazamiento conserva la posición. Con la barra enfocada, las flechas avanzan o retroceden un segundo y Mayús reduce el paso a una décima. Inicio y Fin llevan a los extremos.
 - Al pausar o detener, los segmentos verdes se apagan en aproximadamente un segundo. Esta animación solo afecta a la indicación de nivel. Repetir tiene una animación distinta al activarse y al desactivarse.
-- El botón de barra lateral despliega la lista, Añadir pistas y el idioma como tres superficies separadas. El indicador vertical aparece si existe contenido que se pueda desplazar y se desvanece después de un segundo de inactividad. Puedes tirar de él o desplazarte por el contenido. Al rebasar el límite, el indicador se comprime hacia el extremo fijo y recupera su longitud cuando sueltas. Las ventanas reservan 12 píxeles de espacio entre paneles. Si no caben, la aplicación deja visible el panel en uso.
+- El botón de la barra lateral muestra y oculta la lista. Añadir pistas e Idioma permanecen en la barra superior, junto a los ajustes de apariencia. El indicador vertical aparece cuando hay contenido desplazable. Mantén pulsado el indicador para ensancharlo y arrástralo para desplazarte. Al rebasar el límite se comprime hacia el extremo fijo. Al soltarlo recupera su ancho y longitud. Las ventanas reservan 12 píxeles de espacio entre paneles. Si no caben, la aplicación deja visible el panel en uso.
 
 ## Abrir y guardar
 
 Descomprime el ZIP y ejecuta `python3 -m http.server 3000` en la carpeta que contiene index.html. Abre http://localhost:3000. También puedes subir la carpeta completa a un alojamiento HTTPS estático, por ejemplo GitHub Pages. Carga en línea una vez para que el navegador pueda instalar el service worker. En iPadOS usa Safari y «Añadir a pantalla de inicio». Abrir index.html mediante file:// bloquea partes del motor. El sistema operativo controla el segundo plano y la retención de cachés.
 
+Si actualizas desde la 1.8, guarda antes la sesión y sustituye todos los archivos en el mismo directorio. Abre la página con conexión y vuelve a cargarla una vez instalada la nueva caché. Puedes verificar la versión en la ventana de ayuda.
+
 - El botón de barra lateral muestra las pistas. El idioma se guarda localmente. «…» abre la sesión, la ayuda y la prueba de elevación. En teléfonos toca el icono del panel para elegir pista.
-- Toca una esfera o una pista. Arrastra el fondo para orbitar, usa la rueda o pellizca para acercar. Arrastra con Mayús para cambiar únicamente la elevación. La vista superior coloca el frente arriba y L a la izquierda. Desde la vista 3D inicial se ve al oyente de frente en espejo, con L a la izquierda de la pantalla. Al orbitar, L y R permanecen en el centro de cada pared. La retícula, los bordes, las letras, las guías, los enlaces estéreo, los números y las esferas se ocultan en las zonas donde pasan por detrás de la cabeza. Los números cambian de posición con una breve transición cuando se cruzan.
+- Toca una esfera o el nombre de una pista para seleccionarla y toca el fondo para limpiar la selección. Arrastra el fondo para orbitar, usa la rueda o pellizca para acercar. Arrastra una esfera con Mayús para cambiar únicamente la elevación. La vista superior coloca el frente arriba y L a la izquierda. La vista inicial muestra al oyente de frente en espejo. Al orbitar, las letras L y R permanecen en el centro de cada pared. La cabeza oculta las zonas de la retícula, los bordes, las letras, los enlaces estéreo, los números y las esferas que pasan por detrás.
 - El cuadrado punteado activa la selección múltiple. El arrastre desplaza el grupo. Los campos numéricos y el radar aplican valores absolutos. M silencia, S activa solo y LFE envía una copia a −10 dB con paso bajo a 120 Hz en multicanal y en la cama ADM. Deshacer y rehacer incluyen la eliminación de pistas. Usa Ctrl o Cmd + Z y Mayús para rehacer.
-- La lista de pistas está anclada a la izquierda. Ajusta su tamaño desde la esquina inferior derecha. Añadir e Idioma tienen áreas de pulsación independientes y permanecen en su sitio. Mueve el inspector desde su cabecera y ajusta su tamaño desde cualquiera de sus cuatro esquinas. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Las marcas solo aparecen durante el gesto. Haz doble clic en la cabecera para restaurar posición y tamaño. El círculo dividido de la barra superior cambia el tema claro u oscuro y guarda la preferencia. El inspector y la barra lateral se alternan en pantallas estrechas.
-- Espacio controla la reproducción fuera de los campos y botones. La barra muestra el tiempo transcurrido y restante. Las pistas muestran máximos, mínimos y energía. El icono de auriculares carga referencias externas estéreo ya renderizadas. Para comparar usa el mismo punto de inicio.
+- La lista tiene una fila por pista con su número, nombre, botones M y S e indicador mono o estéreo. Queda fija a la izquierda y se ajusta al espacio disponible. Los valores de posición se editan en el inspector. En pantallas pequeñas, al tocar una esfera, el botón Inspector permite abrir los controles sin interrumpir el arrastre. Mueve el inspector desde su cabecera y ajusta su tamaño desde cualquiera de sus cuatro esquinas. Para mover desde una esquina, mantén pulsado unos 0,4 s antes de arrastrar o usa Mayús. Haz doble clic en la cabecera para restaurar posición y tamaño. Escape oculta el inspector si no hay otra ventana abierta ni un campo en edición.
+- Espacio controla la reproducción fuera de los campos y botones. La barra muestra el tiempo transcurrido y restante. El icono de auriculares carga referencias externas estéreo ya renderizadas. Para comparar usa el mismo punto de inicio.
 - Para guardar la sesión abre Exportar y guarda el JSON. Incluye valores de mezcla y parámetros de ADM. No contiene audio. Importa los mismos WAV y abre el JSON para restaurar. Las ediciones se pierden al recargar sin guardar.
-- Análisis estima el azimut, la apertura estéreo y la ganancia por mínimos cuadrados. Necesita una fuente y una referencia estéreo alineadas. El ejemplo incorporado recupera −42°. Dos canales no determinan altura, frente o fondo, reverberación ni movimiento.
+- Análisis conserva las dos formas de onda de referencia y estima el azimut, la apertura estéreo y la ganancia por mínimos cuadrados. Necesita una fuente y una referencia estéreo alineadas. El ejemplo incorporado recupera −42°. Dos canales no determinan altura, frente o fondo, reverberación ni movimiento.
 
 ## Motor y sonoridad
 
@@ -70,7 +71,7 @@ Las exportaciones son PCM de 24 bits, sin normalización, limitador ni dither. R
 3. **ADM · BWF / BW64**. Intercambio polar para EBU, sin cama, dbmd ni LFE separado, hasta 144 emisores. Distancia unitaria con atenuación impresa y azimut positivo hacia la izquierda. El EBU ADM Renderer 2.1.0 rechaza las referencias simultáneas a canal y paquete del perfil con cama. Para esa herramienta elige esta variante.
 4. **Binaural, estéreo y PCM** generan mezclas de canales convencionales. Ningún modo codifica JOC, TrueHD, AC-4, MP4 ni DAMF.
 
-PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. La revisión 1.8 se centró en el diseño. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
+PRUEBAS.md conserva las comprobaciones de la 1.3 con MediaInfo y Cavern. Las revisiones 1.8 y 1.9 se centraron en el diseño y la interacción. Se omitieron las pruebas de audio, importación, exportación, metadatos y carga. No se ha probado con Dolby Atmos Renderer oficial, ni se certifica una entrega de distribución. No hay automatización temporal, entrada DAW en red, sincronización LTC, calibración de sala, codificación comercial ni equivalencia total con las opciones del renderer de Dolby.
 
 ## Diseño y atribuciones
 

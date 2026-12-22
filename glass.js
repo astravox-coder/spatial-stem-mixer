@@ -6,7 +6,7 @@ function applyTheme(){
  const themeKey=darkMode?'Modo claro':'Modo oscuro';
  $('theme').dataset.aria=$('theme').dataset.tip=themeKey;
  $('theme').title=tr(themeKey);$('theme').setAttribute('aria-label',tr(themeKey));
- drawWaves();draw();meters();if(!$('pair').hidden)drawPair()
+ clock();draw();meters();if(!$('pair').hidden)drawPair()
 }
 // Two asymmetrical animations measured from the 60 fps reference. The
 // centre disk expands until it meets the rim, then retracts as the glyph
@@ -114,14 +114,28 @@ const reduceMotion=Motion.reduced;
 function glassPopover(open){
  if(glassButton.getAttribute('aria-expanded')===String(open))return;
  glassButton.setAttribute('aria-expanded',String(open));
- if(!open){Windows.hide(glassPanel,()=>glassPanel.hidden=true);return}
+ if(!open){finishAdjustment();Windows.hide(glassPanel,()=>glassPanel.hidden=true);return}
  Windows.interrupt(glassPanel);glassPanel.hidden=false;
  Windows.positionPopover();Windows.reveal(glassPanel)
 }
 glassButton.onclick=()=>glassPopover(glassButton.getAttribute('aria-expanded')!=='true');
-$('glassAmount').oninput=e=>Optics.apply(e.target.value);
-$('glassAmount').onchange=()=>Optics.save();
-$('glassReset').onclick=()=>{Optics.apply(24);Optics.save()};
+// Some engines send change events before the pointer has lifted. Keep
+// the same set of film samples even if the finger pauses and resumes.
+const tintInput=$('glassAmount');
+let tintPointer=null,tintDirty=false;
+function finishAdjustment(e){
+ if(e?.pointerId!=null&&e.pointerId!==tintPointer)return;
+ tintPointer=null;
+ if(tintDirty){Optics.save();tintDirty=false}
+}
+tintInput.addEventListener('pointerdown',e=>{if(!e.button&&tintPointer===null)tintPointer=e.pointerId});
+for(const k of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(k,finishAdjustment,true);
+window.addEventListener('blur',finishAdjustment);
+tintInput.oninput=()=>{tintDirty=true;Optics.preview(tintInput.value,tintPointer!==null)};
+tintInput.onchange=()=>{if(tintPointer===null)finishAdjustment()};
+$('glassReset').onclick=()=>{
+ tintInput.value=24;tintInput.dispatchEvent(new Event('input'));finishAdjustment()
+};
 document.addEventListener('pointerdown',e=>{
  if(!glassPanel.hidden&&!glassPanel.contains(e.target)&&!glassButton.contains(e.target))glassPopover(false)
 },true);
@@ -135,7 +149,7 @@ addEventListener('resize',()=>{if(!glassPanel.hidden)Windows.positionPopover()})
 Optics.init();Windows.init();
 document.addEventListener('pointermove',e=>{
  const el=e.target.closest?.('.glass,nav,.actions,#menu,#hud,dialog');
- if(!el||e.pointerType==='touch')return;
+ if(!el||e.pointerType==='touch'||e.target.closest('.rangeUI'))return;
  const r=el.getBoundingClientRect();el.style.setProperty('--shine',(e.clientX-r.left)+'px');
  el.style.setProperty('--gleam',(Math.atan2(e.clientY-r.y-r.height/2,e.clientX-r.x-r.width/2)*180/Math.PI+90)+'deg')
 },{passive:true});
@@ -161,8 +175,7 @@ for(const el of document.querySelectorAll('#panel,#inspector')){
  })
 }
 
-// Measure the real baseline and visible ink. A geometrically centred
-// line box can leave the track name a pixel above the slider symbol.
+// Centre the track name by its visible ink and baseline.
 (()=>{
  const name=$('obj'),metrics=document.createElement('canvas').getContext('2d');
  const probe=document.createElement('span'),base=document.createElement('i');
@@ -190,7 +203,3 @@ for(const el of document.querySelectorAll('#panel,#inspector')){
  new MutationObserver(alignName).observe(name,{childList:true,characterData:true,subtree:true});
  document.fonts.ready.then(()=>{key='';alignName()})
 })();
-
-for(const type of ['pointerdown','focusin'])document.addEventListener(type,e=>{
- $('inspector').classList.toggle('keyWindow',$('inspector').contains(e.target))
-},true);

@@ -1,13 +1,13 @@
 'use strict';
 let pageIndex=0;
 const decoders=[],pendingPCM=new Map();
-function readPage(a,from,count,preview=false){
- const id=++pageIndex,slot=preview?0:1+(id%Math.min(4,Math.max(1,(navigator.hardwareConcurrency||4)-2)));
+function readPage(a,from,count){
+ const id=++pageIndex,slot=id%Math.min(4,Math.max(1,(navigator.hardwareConcurrency||4)-2));
  if(!decoders[slot]){
   const worker=decoders[slot]=new Worker('pcm-worker.js');
   worker.onmessage=({data:d})=>{
    const task=pendingPCM.get(d.id);pendingPCM.delete(d.id);
-   if(d.error)task.reject(Error(d.error));else task.resolve(d.peaks||d.arrays)
+   if(d.error)task.reject(Error(d.error));else task.resolve(d.arrays)
   };
   worker.onerror=()=>{
    worker.terminate();decoders[slot]=null;
@@ -15,7 +15,7 @@ function readPage(a,from,count,preview=false){
   }
  }
  return new Promise((resolve,reject)=>{
-  pendingPCM.set(id,{resolve,reject,slot});decoders[slot].postMessage({id,a,from,count,preview})
+  pendingPCM.set(id,{resolve,reject,slot});decoders[slot].postMessage({id,a,from,count})
  })
 }
 async function openPCM(file){
@@ -40,8 +40,8 @@ async function openPCM(file){
  const frames=Math.floor(bytes/align),length=Math.round(frames*sampleRate/rate);
  if(!length)throw Error('WAV inválido');
  const audio={file,offset,fmt,bits,align,frames,rate,sampleRate,numberOfChannels:n,length,duration:length/sampleRate};
- const peaks=await readPage(audio,0,0,true);
- return {name:file.name.replace(/\.wave?$/i,''),bits,rate,audio,peaks}
+ // The track list needs only the header. Read sample pages on demand.
+ return {name:file.name.replace(/\.wave?$/i,''),bits,rate,audio}
 }
 async function audioPage(audio,from,count){
  const n=Math.min(count,audio.length-from);

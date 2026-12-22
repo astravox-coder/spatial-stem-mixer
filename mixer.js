@@ -1,18 +1,17 @@
 'use strict';
 document.querySelectorAll('[data-i]').forEach(b=>{if(b.textContent)b.classList.add('hasText');b.insertAdjacentHTML('afterbegin',icon(b.dataset.i));if(b.title)b.setAttribute('aria-label',b.title)});
-let selected=new Set(),multi=false,historyStack=[],isDemo=true,toastTimeout,folded=false;
+let selected=new Set(),multi=false,historyStack=[],isDemo=true,toastTimeout;
 const current=()=>[...selected].at(-1);
 function pressed(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
 function toast(t){$('toast').textContent=tr(t);$('toast').hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').hidden=true,4400)}
 function modal(t,html,info=false){$('title').textContent=t;$('content').innerHTML=html;Windows.openDialog(info)}
 $('dismiss').onclick=()=>Windows.dismiss();
 function formatTime(t,ms=false){const i=Math.floor(t*100+.0001),n=x=>String(x).padStart(2,'0');return n(Math.floor(i/6000))+':'+n(Math.floor(i/100)%60)+(ms?'.'+n(i%100):'')}
-function choose(s){
- if(s&&!multi&&selected.has(s))objectBadges.repeat(s);
+function choose(s,fromRoom=false){
  if(!s||!multi)selected.clear();
  if(s){if(selected.has(s))selected.delete(s);else selected.add(s)}
  if(s&&innerWidth<960&&!multi)$('panel').hidden=true;
- $('showInspect').hidden=!(innerWidth<960&&multi&&!$('panel').hidden);refresh()
+ $('showInspect').hidden=!(innerWidth<960&&(fromRoom||multi&&!$('panel').hidden));refresh()
 }
 // Session snapshots keep references to audio and copy the mix parameters only.
 let redoStack=[];
@@ -53,30 +52,21 @@ function groupInput(control){
 }
 $('multi').onclick=()=>{multi=!multi;pressed($('multi'),multi);if(!multi&&current())selected=new Set([current()]);refresh();toast(multi?'Selección múltiple activa · toca para añadir o quitar':'Selección individual')};
 $('menu').onclick=()=>{if($('room').hidden)page(false);
- $('panel').hidden=!$('panel').hidden;if(!$('panel').hidden&&innerWidth<960&&current())hideInspector();draw();drawWaves()};
-$('close').onclick=hideInspector;
+ $('panel').hidden=!$('panel').hidden;if(!$('panel').hidden&&innerWidth<960&&current())hideInspector();draw();clock()};
 function hideInspector(){$('inspector').hidden=true;$('showInspect').hidden=!current()}
 $('showInspect').onclick=()=>{$('showInspect').hidden=true;if(innerWidth<960)$('panel').hidden=true;refresh()};
-$('collapse').onclick=()=>{
- const inside=$('inside');
- if(inside.hasAttribute('data-leaving')){Windows.interrupt(inside);Windows.reveal(inside);return}
- function setFold(next){
-  folded=next;$('inspector').classList.toggle('mini',folded);
-  const b=$('collapse'),key=folded?'Expandir inspector':'Plegar inspector';
-  b.innerHTML=icon(folded?'plus':'minus');b.dataset.tip=b.dataset.aria=key;
-  b.title=tr(key);b.setAttribute('aria-label',tr(key));b.setAttribute('aria-expanded',String(!folded));
-  draw();fitInspector()
- }
- if(!folded)Windows.hide(inside,()=>setFold(true));
- else{setFold(false);Windows.reveal(inside);Windows.flash($('inspector'),true)}
-};
+// Escape returns to the unobstructed room on compact screens.
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||!$('meterDesk').hidden||$('modal').open||!$('glassPanel').hidden||$('room').hidden||e.target.matches('input,select,textarea'))return;
+ if(!e.defaultPrevented&&!$('inspector').hidden)hideInspector()
+});
 function fitInspector(){if(typeof Windows!=='undefined')Windows.request()}
 const controls=[['az','Azimut',-180,180,1,'°'],['el','Elevación',-90,90,1,'°'],['d','Distancia',0,20,.01,' m'],['width','Anchura estéreo',0,180,1,'°'],['level','Ganancia',-60,18,.1,' dB']];
 function changeValue(key,val){for(let s of selected)s[key]=val;changed()}
-function buildControls(root,s){
+function buildControls(root){
  root.replaceChildren();
  for(let [key,label,min,max,step,unit] of controls){
- const c=document.createElement('div');c.className='ctrl';c.dataset.key=key;c.item=s;
+ const c=document.createElement('div');c.className='ctrl';c.dataset.key=key;
  c.innerHTML='<label>'+label+'<span class="value"><input aria-label="'+label+'" type="number" inputmode="decimal">'+unit+'</span></label><input type="range" aria-label="'+label+'">';
  let [num,r]=c.querySelectorAll('input');
  for(let a of [r,num])Object.assign(a,{min,max,step});
@@ -93,15 +83,15 @@ function buildControls(root,s){
    r.dispatchEvent(new Event('input',{bubbles:true}))
   })
  }
- const edit=(v,continuous=false)=>{if(!selected.has(s)&&s){if(multi)selected.add(s);else selected=new Set([s]);$('showInspect').hidden=true;highlightSelection()}changeValue(key,clamp(continuous?v:+(Math.round(v/step)*step).toFixed(2),min,max))};
+ const edit=(v,continuous=false)=>{changeValue(key,clamp(continuous?v:+(Math.round(v/step)*step).toFixed(2),min,max))};
  groupInput(r);r.oninput=()=>edit(+r.value,spatial);
  num.onfocus=()=>num.select();num.onchange=()=>{if(num.value!==''){remember();edit(+num.value)}syncControls()};num.onblur=()=>syncControls();num.onkeydown=e=>{if(e.key==='Enter')num.blur()};
  root.append(c)
  }
 }
 function syncControls(){for(let c of document.querySelectorAll('.ctrl')){
- const s=c.item||current(),key=c.dataset.key;if(!s)continue;
- const [num,r]=c.querySelectorAll('input'),set=selected.has(s)?[...selected]:[s];
+ const s=current(),key=c.dataset.key;if(!s)continue;
+ const [num,r]=c.querySelectorAll('input'),set=[...selected];
  const mixed=set.some(t=>t[key]!==s[key]),disabled=key==='width'&&set.every(t=>t.n===1);
  num.disabled=r.disabled=disabled;
  r.value=s[key];r.style.setProperty('--v',100*(+r.value-r.min)/(r.max-r.min)+'%');
@@ -124,94 +114,46 @@ function listTracks(){
   list.innerHTML='<p style="padding:16px">Importa stems WAV o abre la demo desde el menú de sesión.</p>';
   return
  }
- // Retain the actual buttons and waveform canvases across mix changes.
- // Replacing them interrupts pointer animations and keyboard focus.
+ // Stable rows preserve keyboard focus and scroll position across edits.
  const rows=new Map(Array.from(list.children,row=>[row.item,row]));
  for(const [item,row] of rows)if(!stems.includes(item))row.remove();
  stems.forEach((s,i)=>{
- let row=rows.get(s);
- if(!row){
- row=document.createElement('div');row.className='track';row.item=s;
- row.innerHTML='<button class="pick"><span class="num">'+String(i+1).padStart(2,'0')+'</span><span></span>'+icon(s.n===2?'stereo':'mono',16)+'</button><div class="sub"><canvas></canvas><div class="trackTools"><button title="Silenciar">M</button><button title="Solo">S</button></div><button class="fold" title="Controles de pista">'+icon(s.open?'up':'down',15)+'</button></div>';
- const [p,m,b,f]=row.querySelectorAll('button');p.children[1].textContent=s.name;
- p.onclick=()=>choose(s);row.querySelector('canvas').onclick=()=>choose(s);
- m.onclick=()=>toggleMute('mute',s);b.onclick=()=>toggleMute('solo',s);
- f.onclick=()=>{
-  const extra=row.querySelector('.extra');
-  if(extra&&s.open){
-   if(extra.hasAttribute('data-leaving')){Windows.interrupt(extra);Windows.reveal(extra);return}
-   Windows.hide(extra,()=>{s.open=false;refresh()});return
+  let row=rows.get(s);
+  if(!row){
+   row=document.createElement('div');row.className='track';row.item=s;
+   row.innerHTML='<button class="pick"><span class="num"></span><span class="trackName"></span></button>'+
+    '<div class="trackTools"><button title="Silenciar">M</button><button title="Solo">S</button></div>'+
+    '<span class="channelMark" aria-hidden="true">'+icon(s.n===2?'stereo':'mono',16)+'</span>';
+   const [pick,mute,solo]=row.querySelectorAll('button');
+   pick.onclick=()=>choose(s);
+   mute.onclick=()=>toggleMute('mute',s);solo.onclick=()=>toggleMute('solo',s);
+   row.onclick=e=>{if(!e.target.closest('button'))choose(s)}
   }
-  s.open=!s.open;
-  if(s.open&&!selected.has(s)){if(!multi)selected.clear();selected.add(s)}
-  refresh();
-  if(s.open){
-   Windows.reveal(row.querySelector('.extra'));Windows.flash($('panel'),true)
-  }
- };
- }
- if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null);
- const [p,m,b,f]=row.querySelectorAll('button');
- const title=isDemo?tr(s.name):s.name;
- if(p.title!==title){p.title=title;p.children[1].textContent=title}
- const number=String(i+1).padStart(2,'0');
- if(p.firstElementChild.textContent!==number)p.firstElementChild.textContent=number;
- pressed(m,s.mute);pressed(b,s.solo);
- f.setAttribute('aria-expanded',String(!!s.open));
- const extra=row.querySelector('.extra');
- if(!!s.open!==!!extra){
-  f.innerHTML=icon(s.open?'up':'down',15);
-  if(extra)extra.remove();
-  else{const box=document.createElement('div');box.className='extra';buildControls(box,s);row.append(box)}
- }
- });list.scrollTop=top;drawWaves()
+  if(list.children[i]!==row)list.insertBefore(row,list.children[i]||null);
+  const [pick,mute,solo]=row.querySelectorAll('button');
+  const title=isDemo?tr(s.name):s.name,number=String(i+1).padStart(2,'0');
+  if(pick.title!==title){pick.title=title;pick.lastElementChild.textContent=title}
+  if(pick.firstElementChild.textContent!==number)pick.firstElementChild.textContent=number;
+  pick.setAttribute('aria-label',number+' '+title+' · '+(s.n===2?tr('Estéreo'):'Mono'));
+  mute.setAttribute('aria-label',tr('Silenciar')+' · '+title);
+  solo.setAttribute('aria-label',tr('Solo')+' · '+title);
+  pressed(mute,s.mute);pressed(solo,s.solo)
+ });
+ list.scrollTop=top;clock()
 }
 function refresh(){listTracks();highlightSelection()}
 function highlightSelection(){
- document.querySelectorAll('.track').forEach((row,i)=>row.classList.toggle('sel',selected.has(stems[i])));
+ document.querySelectorAll('.track').forEach(row=>{
+  const on=selected.has(row.item);row.classList.toggle('sel',on);
+  row.querySelector('.pick').setAttribute('aria-pressed',String(on))
+ });
  const s=current();$('inspector').hidden=!s||!$('showInspect').hidden;if(!s){$('showInspect').hidden=true;syncControls()}
  if(s){
  $('obj').textContent=selected.size>1?selected.size+' '+tr('pistas'):s.name;
- $('meta').textContent=selected.size>1?'Edición conjunta · valores absolutos':(s.n===1?'Mono':tr('Estéreo'))+'  ·  '+(s.rate/1000)+' kHz  ·  '+s.bits+' bit  ·  '+formatTime(s.audio.duration);
+ $('meta').textContent=(selected.size>1?tr('Edición conjunta · valores absolutos'):(s.n===1?'Mono':tr('Estéreo'))+' · '+(s.rate/1000)+' kHz · '+s.bits+' bit · '+formatTime(s.audio.duration)).toUpperCase();
  pressed($('lfe'),s.lfe);pressed($('mute'),s.mute);pressed($('solo'),s.solo);syncControls();fitInspector()
  }
  historyButtons();$('export').disabled=!stems.length;transport();draw()
-}
-function peaks(audio){
- const envelope=createEnvelope(audio.length,audio.numberOfChannels);
- for(let c=0;c<audio.numberOfChannels;c++)envelope.append(audio.getChannelData(c));
- return envelope.values
-}
-function wave(c,a,color){
- const [p,w,h]=sizeCanvas(c);if(!w||!h)return;
- const bins=Math.floor(a.length/3),N=c.width,H=c.height,mid=H*.5;
- if(!bins)return;
- let peak=.00001;
- for(let i=0;i<bins;i++)peak=Math.max(peak,-a[i],a[i+bins]);
- const scale=H*.465/peak;
- p.save();p.resetTransform();p.fillStyle=color;
- p.globalAlpha=.32;p.fillRect(0,Math.floor(mid),N,1);
- for(let x=0;x<N;x++){
-  const first=Math.floor(x*bins/N),last=Math.max(first+1,Math.floor((x+1)*bins/N));
-  let lo=0,hi=0,power=0;
-  for(let i=first;i<last;i++){lo=Math.min(lo,a[i]);hi=Math.max(hi,a[i+bins]);power+=a[i+2*bins]}
-  const rms=Math.sqrt(power/(last-first));
-  p.globalAlpha=.65;
-  p.fillRect(x,mid-hi*scale,1,(hi-lo)*scale);
-  p.globalAlpha=1;
-  p.fillRect(x,mid-Math.min(rms,hi)*scale,1,(Math.min(rms,hi)-Math.max(-rms,lo))*scale)
- }
- p.restore()
-}
-function drawWaves(){
- document.querySelectorAll('.track .sub>canvas:not(.oldCanvas)').forEach((c,i)=>{
-  let s=stems[i];if(!s||!c.clientWidth)return;
-  s.peaks??=peaks(s.audio);
-  const color=selected.has(s)?'#0086ff':ink('#3e4550','#e1e4eb');
-  const key=[color,c.clientWidth,c.clientHeight,devicePixelRatio].join('/');
-  if(c.lastKey!==key){wave(c,s.peaks,color);c.lastKey=key}
- });
- clock()
 }
 let seeking=false,wasPlaying=false,seekDrag=null,progressFrame=0,lastProgress=-1;
 const timeline=$('timeline'),seek=$('seek'),fill=timeline.querySelector('.progressLine i');
@@ -403,7 +345,7 @@ function references(target){
 $('refs').onclick=()=>references();
 function page(pair){
  $('pair').hidden=!pair;$('room').hidden=pair;$('roomTab').classList.toggle('active',!pair);$('pairTab').classList.toggle('active',pair);
- if(pair){halt(false);drawPair()}else{stopPreview();drawWaves();draw()}
+ if(pair){halt(false);drawPair()}else{stopPreview();clock();draw()}
 }
 $('roomTab').onclick=()=>page(false);$('pairTab').onclick=()=>page(true);
 function insertTracks(list){
@@ -434,7 +376,7 @@ $('session').onclick=()=>{
  $('elevationTest').onclick=()=>{testHeight()};
  $('guide').onclick=()=>{$('help').click()}
 };
-$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.8','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
+$('help').onclick=()=>modal('Dolby Renderer by astravox · 1.9','<b>Sesión local</b><p>La primera importación sustituye la demo. Guarda tus ajustes antes de recargar. El audio se procesa en este dispositivo.</p><b>Posición y selección</b><p>Arrastra una esfera sobre el plano horizontal. Usa la vista frontal para moverla verticalmente o pulsa Mayús al arrastrar. Pellizca para acercar. Toca el fondo para deseleccionar. El cuadrado punteado activa la selección múltiple. Puedes escribir valores exactos.</p><b>Audífonos</b><p>La elevación gráfica es lineal e independiente de la distancia horizontal. A ±90° la dirección sonora se centra. Por debajo de −40° las respuestas son estimadas. Usa Estéreo para comparar sin HRTF. El icono de audífonos abre los renders externos.</p><p>HRTF © 1994 MIT Media Laboratory, Bill Gardner y Keith Martin. Filtros derivados de KEMAR. La escucha en segundo plano depende de iPadOS.</p>',true);
 function demo(){
  halt();if(typeof resetMeter==='function'&&window.meterReady){resetMeter();monitorNames=['L','R'];meterChannels()}mode='bin';populateModes();isDemo=true;masterDb=-3;historyStack=[];redoStack=[];
  const rate=48000,duration=16,len=rate*duration;

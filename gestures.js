@@ -9,23 +9,22 @@
  // Cache lens geometry, never a painted rail. Sample the bounded, rounded
  // track in its own coordinates after translating and stretching the lens.
  function lens(){
-  const key=[darkMode,Math.round(Optics.tint/5)].join();
+  const key=darkMode;
   if(knobs.has(key))return knobs.get(key);
   const c=document.createElement('canvas'),w=c.width=144,h=c.height=90;
   const p=c.getContext('2d'),pixels=p.createImageData(w,h),samples=[];
-  const index=2.47-.51*Optics.tint/100;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
    const x=i+.5-w/2,y=j+.5-h/2,u=Math.max(0,Math.abs(x)-(w-h)/2);
    const r=Math.hypot(u,y),b=r-h/2;
    if(b>.45)continue;
-   const f=Optics.ray(clamp((r-h*.39)/(h*.11),0,1))*index*11/Math.max(.01,r);
-   const X=x*.96-f*u*Math.sign(x),Y=y*(.922-f-.096*Math.exp(-(((r-h*.39)/5)**2)));
+   const f=Optics.ray(clamp((r-h*.39)/(h*.11),0,1))*11/Math.max(.01,r);
+   const X=x*.96,Y=y*(.922-.096*Math.exp(-(((r-h*.39)/5)**2)));
    const sun=clamp((-.71*x-.7*y)/72,0,1);
    const glint=sun**4*.13+Math.max(0,1+b/10)**2*.09+Math.abs(y/(h*.5))**4*.091;
    const shade=Math.exp(-(((y+19)/12)**2)),side=Math.max(0,Math.abs(x)/72-.66)*2.7;
    const alpha=darkMode?.083+glint+Math.max(0,y)*.0021:.08+.086*shade+.49*clamp((y+6)/22,0,1)+glint;
    const light=darkMode?143-68*shade+25*side:255-157*shade-19*side;
-   samples.push(4*(j*w+i),X/w,Y/h,clamp(.52-b,0,1),alpha,light)
+   samples.push(4*(j*w+i),X/w,Y/h,clamp(.52-b,0,1),alpha,light,f*u*Math.sign(x)/w,y*f/h)
   }
   const edge=p.createLinearGradient(0,0,w,h);
   for(const [pos,v] of [[0,.76],[.26,.12],[.53,.19],[.79,.17],[1,.86]])edge.addColorStop(pos,'rgba(255,255,255,'+v+')');
@@ -37,8 +36,9 @@
   const {c,p,pixels,samples:S,edge}=lens(),a=pixels.data;
   const radius=rail/2,l=left+radius,r=right-radius,cut=end-radius;
   const d=darkMode?[57,57,61]:[211,211,214],blue=[0,134,255],cool=darkMode?7:0;
-  for(let j=0;j<S.length;j+=6){
-   const i=S[j],u=x+S[j+1]*kw,v=Math.abs(S[j+2]*kh);
+  const index=2.47-.51*Optics.tint/100;
+  for(let j=0;j<S.length;j+=8){
+   const i=S[j],u=x+(S[j+1]-index*S[j+6])*kw,v=Math.abs((S[j+2]-index*S[j+7])*kh);
    let bar=0,fill=0;
    if(v<radius+.5){
     const dx=Math.max(0,l-u,u-r);
@@ -68,6 +68,8 @@
   input.before(wrap);wrap.append(input,canvas);
   let openedAt=-Infinity,closeAt=-Infinity,from=0,full=1,held=null,frame=0,prev=0;
   let lag=0,velocity=0,edge=0,pull=0,pullSpeed=0,lastX=null,lastTime=0;
+  const liveTint=input.id==='glassAmount';
+  let width=wrap.clientWidth,box;
   function size(t){
    if(reduceMotion.matches)return 0;
    if(t>=closeAt)return full*sample(upCurve,t-closeAt);
@@ -84,7 +86,7 @@
   function aim(){return finger??position()}
   function render(t){
    if(!wrap.isConnected)return;
-   const w=wrap.clientWidth;
+   const w=width;
    if(!w)return;
    if(typeof t!=='number')t=performance.now();
    const d=Math.min(3,devicePixelRatio||1);
@@ -149,9 +151,9 @@
    const goal=aim(),gap=goal-shown;
    // Exponential response measured in seconds, not frames. A one-pixel
    // pointer jump traverses subpixels at both 60 and 120 Hz.
-   const tau=held===null?.014:.023;
+   const tau=liveTint?.005:held===null?.014:.023;
    shown+=gap*(1-Math.exp(-dt/tau));
-   if(reduceMotion.matches||Math.abs(shown-goal)*wrap.clientWidth<.016)shown=goal;
+   if(reduceMotion.matches||Math.abs(shown-goal)*width<.016)shown=goal;
    const moving=Math.abs(velocity)+Math.abs(lag)+Math.abs(pullSpeed)+Math.abs(edge-pull)>.025;
    if(!moving){lag=velocity=pullSpeed=0;pull=edge}
    const more=held!==null?t<openedAt+260:t<closeAt+310;
@@ -162,7 +164,7 @@
   function queue(){if(!frame){prev=performance.now();frame=requestAnimationFrame(tick)}}
   function follow(){
    if(held===null||reduceMotion.matches)return;
-   const t=performance.now(),x=aim()*Math.max(0,wrap.clientWidth-28);
+   const t=performance.now(),x=aim()*Math.max(0,width-28);
    if(lastX!=null&&x!==lastX){
     const dx=x-lastX,dt=clamp((t-lastTime)/1000,.006,.055);
     // Integrate a bounded impulse from actual travel and finger speed.
@@ -176,7 +178,8 @@
    lastX=x;queue()
   }
   function press(id){
-   if(input.disabled||held!==null||!wrap.isConnected||!wrap.clientWidth)return;
+   if(input.disabled||held!==null||!wrap.isConnected||!(width=wrap.clientWidth))return;
+   box=liveTint?input.getBoundingClientRect():null;
    held=id;active.add(api);
    const t=performance.now();
    from=clamp(size(t),0,1);openedAt=t;closeAt=Infinity;
@@ -184,7 +187,7 @@
   }
   function move(e){
    if(held!==e.pointerId||reduceMotion.matches)return;
-   const b=input.getBoundingClientRect(),span=Math.max(1,b.width-28);
+   const b=box||input.getBoundingClientRect(),span=Math.max(1,b.width-28);
    const px=e.clientX-b.left-14;
    if(e.type==='pointerdown'){
     const grab=px-position()*span;
@@ -210,10 +213,10 @@
    if(held===e.pointerId){move(e);window.addEventListener('pointermove',move,{capture:true,passive:true})}
   });
   for(const key of ['pointerup','pointercancel','lostpointercapture','blur'])input.addEventListener(key,release);
-  input.addEventListener('input',()=>{follow();if(!frame)render()});
+  input.addEventListener('input',()=>{follow();if(!frame){if(liveTint)queue();else render()}});
   input.addEventListener('keydown',e=>{if(/^(Arrow|Home|End|Page)/.test(e.key))press('key')});
   input.addEventListener('keyup',()=>{if(held==='key')release()});
-  new ResizeObserver(()=>render()).observe(wrap);
+  new ResizeObserver(()=>{width=wrap.clientWidth;box=null;render()}).observe(wrap);
   new MutationObserver(()=>{follow();if(!frame)render()}).observe(input,{attributes:true,attributeFilter:['style','disabled','max','min','value']});
   render()
  }
@@ -221,7 +224,7 @@
  // controls whose value actually changes participate in the gesture.
  window.followObjectRanges=id=>{
   for(const c of document.querySelectorAll('.ctrl')){
-   const key=c.dataset.key,s=c.item||current();
+   const key=c.dataset.key,s=current();
    if(!s||!selected.has(s)||!['az','el','d'].includes(key))continue;
    const input=c.querySelector('input[type=range]');
    if(+input.value!==+s[key])registry.get(input)?.press(id)
@@ -243,7 +246,7 @@
  }).observe(document.body,{childList:true,subtree:true});
  function repaint(){for(const el of document.querySelectorAll(selector))registry.get(el)?.render()}
  new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
- $('glassAmount').addEventListener('input',repaint);
+ // Only the pressed lens uses the optical index. Its own frame is enough.
  reduceGlass.addEventListener('change',repaint);
  const heldButtons=new Map(),returns=new WeakMap();
  const buttonSelector='button,input[type=file],select,input[type=checkbox],.language';
@@ -290,11 +293,13 @@
  }
  function press(el,id,X,Y){
   if(!el||reduceMotion.matches)return;
+  // Transport commands keep their tap flash and symbol animations only.
+  if(el.closest('.transport')){pulse(el);return}
   const a=heldButtons.get(id);
   if(a)endButton(a);
   returns.get(el)?.cancel();
   const w=el.offsetWidth||36,h=clamp(el.offsetHeight||36,18,48);
-  const large=el.id!=='loop'&&(w>h*1.18||Math.max(w,el.offsetHeight)>52);
+  const large=(w>h*1.18||Math.max(w,el.offsetHeight)>52);
   const resistance=large?Motion.resistance.large:Motion.resistance.round;
   const state={el,id,X,Y,w,h,height:el.offsetHeight||h,resistance,factor:clamp((h/w)**.87,0,1),start:performance.now(),
    x:0,y:0,dx:0,dy:0,ux:1,uy:0,grow:0,stretch:0,pinch:0};

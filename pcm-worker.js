@@ -1,5 +1,4 @@
 'use strict';
-importScripts('envelope.js');
 // PCM pages are decoded from local files; no copies of complete long stems.
 const reader=new FileReaderSync(),tables=new Map();
 function table(rate,target){
@@ -50,17 +49,9 @@ function page(a,from,count){
  }
  return channels
 }
-onmessage=({data:{id,a,from,count,preview}})=>{
+onmessage=({data:{id,a,from,count}})=>{
  try{
-  if(preview){
-   const env=createEnvelope(a.frames,a.numberOfChannels),raw={...a,sampleRate:a.rate};
-   for(let pos=0;pos<a.frames;pos+=262144){
-    for(const arr of page(raw,pos,Math.min(262144,a.frames-pos)))env.append(arr,pos)
-   }
-   const peaks=env.values;
-   postMessage({id,peaks},[peaks.buffer])
-  }else{
-   const arrays=page(a,from,count);postMessage({id,arrays},arrays.map(v=>v.buffer))
-  }
+  const arrays=page(a,from,count);
+  postMessage({id,arrays},arrays.map(v=>v.buffer))
  }catch(e){postMessage({id,error:e.message})}
 };
