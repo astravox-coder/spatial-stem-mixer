@@ -14,8 +14,11 @@ function draw(){
  queued=true;requestAnimationFrame(()=>{
   queued=false;
   if($('room').hidden)return;
+  if(document.readyState==='loading'&&typeof tr!=='function'){
+   document.addEventListener('DOMContentLoaded',draw,{once:true});return
+  }
   renderRoom();renderPad();
-  if(typeof Optics!=='undefined')Optics.schedule(true)
+  if(typeof Optics!=='undefined')Optics.flush()
  })
 }
 function advanceView(now){
@@ -55,7 +58,7 @@ function advanceSpeakers(now){
 }
 function scenePos(s,side=0){
  const a=(s.az+side*s.width/2)*rad,r=radius(s.d);
- return [Math.sin(a)*r,3.42*s.el/90,-Math.cos(a)*r]
+ return [Math.sin(a)*r,Studio.height(s.el),-Math.cos(a)*r]
 }
 const radius=d=>5.7*Math.log(1+d*.55)/Math.log(12),metres=r=>clamp((Math.exp(r/5.7*Math.log(12))-1)/.55,0,20);
 function camera(w,h){
@@ -66,7 +69,7 @@ function camera(w,h){
  // leaving the top. Positive world Y must still point up after that orbit.
  const a=Math.cos(pitch)*Math.cos(plan*pi),b=Math.sin(pitch);
  const up=Math.cos(pitch),away=Math.sin(pitch-plan*pi);
- const corners=[];for(let y of [-3.6,3.6])for(let z of [-6,6])for(let x of [-6,6])corners.push([x,y,z]);
+ const corners=Studio.corners;
  function rot([x,y,z]){let Z=s*x+c*z;return [mirror*(c*x-s*z),up*y-away*Z,b*y+a*Z]}
  const pts=corners.map(rot);
  // Bound the projected corners, leaving independent margins for the view
@@ -112,21 +115,23 @@ function textAt(label,x,y,color='#d8e0ea',size=12,ctx=g){ctx.textAlign='center';
 // Optical centring uses ink bounds rather than the font's advance box.
 const wallMetrics=new Map();
 function wall(side,project){
- const X=side*6,center=project([X,0,0]),opposite=project([-X,0,0]);
+ const X=side*Studio.half,Y=(Studio.floor+Studio.ceiling)/2;
+ const center=project([X,Y,0]),opposite=project([-X,Y,0]);
  let opacity=1;
  if(center.depth<opposite.depth){
   const gap=Math.hypot(center.x-opposite.x,center.y-opposite.y)/opposite.k;
   opacity=Motion.smooth((gap-.55)/1.45);
   if(opacity===0)return
  }
- const Z=project([X,0,1]),D=project([X,-1,0]);
+ const Z=project([X,Y,1]),D=project([X,Y-1,0]);
  const zx=(Z.x-center.x)*center.k/Z.k,zy=(Z.y-center.y)*center.k/Z.k;
  const dx=(D.x-center.x)*center.k/D.k,dy=(D.y-center.y)*center.k/D.k;
  const det=zx*dy-zy*dx;
  if(Math.abs(det)<center.k*.06)return;
- const overhead=plan*Motion.smooth(Math.abs(pitch)/(pi/2));
- const angle=overhead*pi/2,u=Math.cos(angle),v=Math.sin(angle),reading=Math.sign(det)*(1+.85*overhead);
- const ax=(u*zx-v*dx)*reading,ay=(u*zy-v*dy)*reading,bx=v*zx+u*dx,by=v*zy+u*dy;
+ // Fixed wall coordinates. The two faces of the transparent wall carry
+ // the same inscription. No camera-dependent roll, stretch or translation.
+ const face=Math.sign(det);
+ const ax=zx*face,ay=zy*face,bx=dx,by=dy;
  const letter=side<0?'L':'R';
  g.save();g.font='700 256px '+roomFont;g.textBaseline='alphabetic';g.textAlign='left';
  let m=wallMetrics.get(letter);
@@ -143,26 +148,67 @@ function wall(side,project){
  g.transform(ax*m.scale,ay*m.scale,bx*m.scale,by*m.scale,center.x,center.y);
  g.fillStyle=ink('#2c354e90','#e8edf58c');g.fillText(letter,m.x,m.y);g.restore()
 }
+const speakerInk=new Map();
+const faces3D=[[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]];
+function cabinetName(name,q,pts,scale){
+ // Keep the typography camera-facing, centred on the projected enclosure.
+ // Fit the ink rectangle to the convex silhouette, including diagonal edges.
+ let m=speakerInk.get(name);
+ if(!m){
+  g.font='700 100px '+roomFont;g.textAlign='left';g.textBaseline='alphabetic';
+  const b=g.measureText(name);
+  m={x:(b.actualBoundingBoxLeft-b.actualBoundingBoxRight)/200,y:(b.actualBoundingBoxAscent-b.actualBoundingBoxDescent)/200,
+     w:(b.actualBoundingBoxLeft+b.actualBoundingBoxRight)/200,h:(b.actualBoundingBoxAscent+b.actualBoundingBoxDescent)/200};
+  speakerInk.set(name,m)
+ }
+ let size=Math.min(13,Math.max(10,q.k*.35))*scale;
+ const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ for(let j=0;j<8;j++)for(const inc of [1,2,4])if(!(j&inc)){
+  const a=pts[j],b=pts[j+inc],s=cross(a,b,q);
+  if(pts.some(t=>s*cross(a,b,t)<-1e-5))continue;
+  const span=Math.abs(b.x-a.x)*m.h+Math.abs(b.y-a.y)*m.w;
+  if(span>.0001)size=Math.min(size,.90*Math.abs(s)/span)
+ }
+ if(size<1)return;
+ g.save();g.textAlign='left';g.textBaseline='alphabetic';
+ g.font='700 '+size+'px '+roomFont;g.fillStyle='#fff';
+ g.lineJoin='round';g.strokeStyle='#22304485';g.lineWidth=Math.min(1.5,size*.14);
+ const x=q.x+size*m.x,y=q.y+size*m.y;
+ g.strokeText(name,x,y);g.fillText(name,x,y);g.restore()
+}
 function boxes(P,layout){
- const captions=[],{alpha,scale}=speakerState;
- if(!alpha)return captions;
+ const {alpha,scale}=speakerState,labels=[];
+ if(!alpha)return labels;
  g.save();g.globalAlpha=alpha;
- layout.map(name=>{
- let [az,el]=speakers[name],r=5.34/Math.max(Math.abs(Math.cos(az*rad)),Math.abs(Math.sin(az*rad)));
- let p=name==='LFE'?[1.8,-2.91,-5.2]:[Math.sin(az*rad)*r,el?2.86:-1.67,-Math.cos(az*rad)*r];
- return {name,p,q:P(p)}
- }).sort((a,b)=>a.q.depth-b.q.depth).forEach(({name,p,q})=>{
- const pts=[];for(let y of [-.38,.38])for(let z of [-.26,.26])for(let x of [-.26,.26])pts.push(P([p[0]+x*scale,p[1]+y*scale,p[2]+z*scale]));
- [[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]].map((ids,i)=>({p:ids.map(k=>pts[k]),c:speakerShades[i],i})).filter(({p:[a,b,c],i})=>{
-  // Paired faces have the same winding. Account for the front mirror.
-  const area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
-  return area*[1,-1,1,-1,-1,1][i]*viewMap.winding>0
- }).sort((a,b)=>a.p.reduce((s,v,i)=>s+v.depth-b.p[i].depth,0)).forEach(t=>{
-  g.save();Depth.surface(g,t.p,true);path(t.p,t.c,'#e5f2ff66',.65);g.restore()
+ const five=!layout.includes('Lrs');
+ const cabinets=layout.map(name=>{
+  const model=Studio.speaker(name,five);
+  return {model,q:P(model.p)}
  });
- captions.push({name,q})
- });
- g.restore();return captions
+ for(const {model:{name,p,offsets},q} of cabinets.sort((a,b)=>a.q.depth-b.q.depth)){
+  const pts=offsets.map(v=>P(p.map((value,i)=>value+scale*v[i])));
+  const faces=faces3D.map((ids,i)=>({p:ids.map(k=>pts[k]),i})).filter(({p:[a,b,c],i})=>{
+   const area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+   return area*[1,-1,1,-1,-1,1][i]*viewMap.winding>0
+  });
+  for(const f of faces){
+   g.save();Depth.surface(g,f.p,true);
+   path(f.p,['#4f5d6b','#91a0b0','#526171','#718091','#647487','#728192'][f.i],'#dbe7f6ad',.65);
+   g.restore()
+  }
+  labels.push({name,q,pts,scale,depth:Math.max(...pts.map(t=>t.depth)),
+   left:Math.min(...pts.map(t=>t.x)),right:Math.max(...pts.map(t=>t.x)),
+   top:Math.min(...pts.map(t=>t.y)),bottom:Math.max(...pts.map(t=>t.y))})
+ }
+ g.restore();return labels
+}
+function nameSpeakers(labels){
+ // Wire guides and walls are transparent, solid foreground objects are not.
+ for(const {name,q,pts,scale,depth} of labels){
+  g.save();g.globalAlpha=speakerState.alpha;
+  Depth.apply(g,Depth.mask(Depth.rect(q,22,14),depth));
+  cabinetName(name,q,pts,scale);g.restore()
+ }
 }
 
 const badgeCache=new Map(),numberMetrics=new Map();
@@ -229,7 +275,7 @@ function renderRoom(now=performance.now()){
   if(qs.length===2)pairs.push({qs,tint,active,mix,s});
   qs.forEach((q,i)=>{
    const [x,,z]=ps[i];
-   items.push({q,base:P([x,-3.6,z]),side:arr[i],s,active,index,tint,mix})
+   items.push({q,base:P([x,Studio.floor,z]),side:arr[i],s,active,index,tint,mix})
   })
  });
  items.sort((a,b)=>a.q.depth-b.q.depth||Number(a.active)-Number(b.active));
@@ -248,14 +294,14 @@ function renderRoom(now=performance.now()){
  g.save();
  if(darkMode)g.globalCompositeOperation='difference';
  for(const r of [1.6,3.25,5]){
-  const arc=Array.from({length:120},(_,i)=>P([r*Math.cos(i*pi/60),-3.59,r*Math.sin(i*pi/60)]));
+  const arc=Array.from({length:120},(_,i)=>P([r*Math.cos(i*pi/60),Studio.floor+.01,r*Math.sin(i*pi/60)]));
   g.beginPath();
   for(let i=0;i<arc.length;i++)Depth.trace(g,arc[i],arc[(i+1)%arc.length]);
   g.strokeStyle=ink('#58677b68','#c3d9f768');g.lineWidth=.8;g.lineCap='round';g.stroke();g.lineCap='butt' 
  }
- for(let i=-6;i<=6;i++){
-  const col=i===0?ink('#485a6a97','#d6e3f494'):ink('#54657744','#c2d6ec47'),y=-3.6;
-  segment(P([i,y,-6]),P([i,y,6]),col,.8);segment(P([-6,y,i]),P([6,y,i]),col,.8)
+ for(let i=-Studio.half;i<=Studio.half;i++){
+  const col=i===0?ink('#485a6a97','#d6e3f494'):ink('#54657744','#c2d6ec47'),y=Studio.floor;
+  segment(P([i,y,-Studio.half]),P([i,y,Studio.half]),col,.8);segment(P([-Studio.half,y,i]),P([Studio.half,y,i]),col,.8)
  }
  for(let i=0;i<8;i++)for(const j of [1,2,4])if(!(i&j)){
   const a=pts[i],b=pts[i+j],near=a.depth+b.depth>0;
@@ -266,11 +312,6 @@ function renderRoom(now=performance.now()){
   g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()
  });
  wall(-1,P);wall(1,P);
- for(const {name,q} of captions){
-  const y=q.y-(q.k*.53+7)*speakerState.scale;
-  g.save();g.globalAlpha=speakerState.alpha;
-  billboard(q,q.x,y,20,10,()=>textAt(name,q.x,y,ink('#373b44','#d1d5de'),11*speakerState.scale));g.restore()
- }
  for(const {base,tint} of items)drawFootprint(base,tint);
  for(const {qs,mix,s} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
   // The join starts on the surface, even if the pair points at the camera.
@@ -278,6 +319,7 @@ function renderRoom(now=performance.now()){
   if(!link)continue;
   drawStereoLink(link,mix,audible(s))
  }
+ nameSpeakers(captions);
  const targets=[];
  for(const {q,index,r,s,side} of labels.reverse()){
   const dirs=[[0,-1],[0,1],[1,0],[-1,0],[-.85,-.85],[.85,-.85],[-.85,.85],[.85,.85]];
@@ -288,6 +330,7 @@ function renderRoom(now=performance.now()){
     if(x<=16||x>=w-16||y<=12||y>=h-12)continue;
     if(targets.some(o=>Math.abs(o.x-x)<33&&Math.abs(o.y-y)<24))continue;
     if(hitList.some(o=>Math.hypot(Math.max(0,Math.abs(o.x-x)-15),Math.max(0,Math.abs(o.y-y)-10))<o.radius+1))continue;
+    if(captions.some(b=>x+17>b.left&&x-17<b.right&&y+12>b.top&&y-12<b.bottom))continue;
     target={x,y,slot:i+8*pass};break
    }
   }
@@ -379,7 +422,7 @@ function moveSources(dx,dy,shift){
  const co=Math.cos(twist),si=Math.sin(twist);
  for(const {t,pos,el} of start){
   const x=pos[0]+stepX*co-stepZ*si,z=pos[2]+stepX*si+stepZ*co;
-  t.el=clamp(el+stepY/3.42*90,-90,90);
+  t.el=stepY?Studio.elevation(pos[1]+stepY):el;
   if(Math.abs(x)+Math.abs(z)>1e-8)t.az=Math.atan2(x,-z)/rad;
   t.d=metres(Math.hypot(x,z))
  }

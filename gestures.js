@@ -252,7 +252,7 @@
  const buttonSelector='button,input[type=file],select,input[type=checkbox],.language';
  function buttonFrom(e){
   const el=e.target.closest?.(buttonSelector);
-  if(!el||el.disabled)return null;
+  if(!el||el.disabled||el.closest('.segmented'))return null;
   return el.closest('.language')||el
  }
  function pulse(el){
@@ -287,17 +287,84 @@
   a.grow=pressure*(.055+.18*a.factor);
   if(pressure>0){
    a.el.classList.add('held');
-   a.el.style.transform=pose(a);if(a.el.querySelector('.optical'))Optics.schedule()
+   a.el.style.transform=pose(a);if(a.el.classList.contains('opticalSurface'))Optics.pose(a.el)
   }
   if(u<1)a.frame=requestAnimationFrame(now=>tickButton(a,now))
  }
+ // Circular controls remain independent of the rectangular controls and the
+ // two segmented selectors. The bright state is translucent across the
+ // header boundary, even while a finger holds the elongated key there.
+ const circles=new WeakMap();
+ function circleFrame(a,t){
+  const {el}=a;
+  if(circles.get(el)!==a)return;
+  const curve=Motion.circular,age=Math.max(0,t-a.start),after=t-a.up;
+  const d=Math.hypot(a.dx,a.dy),x=d?a.dx/d:0,y=d?a.dy/d:0;
+  const progress=Motion.sample(curve.diameterDown,Math.min(age,a.up-a.start))/88;
+  let sx=progress,sy=progress,dx=0,dy=0,flash=Motion.sample(curve.flashDown,age);
+  const pulled=d>3;
+  if(after>=0)flash*=Motion.sample(curve.flashUp,after);
+  if(pulled){
+   const pull=Motion.traction(d,1.94*a.w,Motion.resistance.round);
+   // Translation is independent of extension: both edges travel. The
+   // measured intensity is mostly longitudinal on all four returns.
+   const distance=a.w*.98*pull;
+   const stretch=.48*pull,squeeze=.57*pull/Math.hypot(1,.57*pull);
+   const parallel=progress+stretch-1,across=progress-squeeze-1;
+   let travel=1,length=1,width=1;
+   if(after>=0){
+    const frames=curve.pullBack;
+    let k=1;while(k<frames.length-1&&frames[k][0]<after)k++;
+    const p=frames[k-1],q=frames[k],u=clamp((after-p[0])/(q[0]-p[0]),0,1);
+    travel=Motion.lerp(p[1],q[1],u);length=Motion.lerp(p[2],q[2],u);width=Motion.lerp(p[3],q[3],u)
+   }
+   const along=parallel*length,normal=across*width;
+   // Axis-aligned envelopes avoid rotating the glyph during diagonal pulls.
+   sx=Math.max(.55,1+along*Math.abs(x)+normal*(1-Math.abs(x)));
+   sy=Math.max(.55,1+along*Math.abs(y)+normal*(1-Math.abs(y)));
+   dx=distance*x*travel;dy=distance*y*travel
+  }else if(after>=0){
+   const gain=(Motion.sample(curve.diameterUp,after)-88)/32;
+   sx=sy=1+(progress-1)*gain
+  }
+  if(!el.isConnected||reduceMotion.matches||after>=(pulled?786:692)){
+   el.style.removeProperty('transform');el.style.removeProperty('--contact');
+   el.classList.remove('keyContact');circles.delete(el);Optics.schedule();return
+  }
+  el.style.transform='matrix('+[sx,0,0,sy,dx,dy].join(',')+')';
+  // Leave the rays visible when the key extends below the solid bar.
+  const past=clamp((dy+(sy-1)*a.w/2-a.gap)/Math.max(1,a.w*.48),0,1);
+  el.style.setProperty('--contact',String(flash*(1-.78*past)));
+  if(past||a.crossing)Optics.pose(el);
+  a.crossing=past>0;
+  a.frame=0;
+  if(age<290||Number.isFinite(after))a.frame=requestAnimationFrame(now=>circleFrame(a,now))
+ }
+ function circleDown(el,id,X,Y,flashOnly=false){
+  const old=circles.get(el);
+  if(old){cancelAnimationFrame(old.frame);heldButtons.delete(old.id)}
+  const bar=el.closest('.bar'),start=performance.now(),w=el.offsetWidth;
+  const a={el,id,X,Y,w,dx:0,dy:0,start,up:flashOnly?start+112:Infinity,circle:true,
+    gap:old?.gap??(bar.getBoundingClientRect().bottom-el.getBoundingClientRect().bottom),crossing:old?.crossing};
+  circles.set(el,a);
+  if(!flashOnly)heldButtons.set(id,a);
+  el.classList.add('keyContact');
+  a.frame=requestAnimationFrame(t=>circleFrame(a,t))
+ }
+ function circleUp(a){
+  heldButtons.delete(a.id);
+  const now=performance.now();
+  a.up=Math.max(now,a.start+(Math.hypot(a.dx,a.dy)>3?0:112));
+  if(!a.frame)a.frame=requestAnimationFrame(t=>circleFrame(a,t))
+ }
  function press(el,id,X,Y){
   if(!el||reduceMotion.matches)return;
+  if(el.matches('.circleKey')){circleDown(el,id,X,Y);return}
   // Transport commands keep their tap flash and symbol animations only.
   if(el.closest('.transport')){pulse(el);return}
   const a=heldButtons.get(id);
   if(a)endButton(a);
-  returns.get(el)?.cancel();
+  returns.get(el)?.cancel();el.classList.remove('returning');
   const w=el.offsetWidth||36,h=clamp(el.offsetHeight||36,18,48);
   const large=(w>h*1.18||Math.max(w,el.offsetHeight)>52);
   const resistance=large?Motion.resistance.large:Motion.resistance.round;
@@ -307,6 +374,7 @@
   state.frame=requestAnimationFrame(t=>tickButton(state,t))
  }
  function endButton(a){
+  if(a.circle){circleUp(a);return}
   const {el,id}=a;
   heldButtons.delete(id);cancelAnimationFrame(a.frame);
   el.classList.remove('pressing','held');el.style.removeProperty('transform');
@@ -315,19 +383,29 @@
   // settles after a smaller second excursion. Deformation leads travel.
   const animation=el.animate(Motion.recoil.map(([ms,t,k,s])=>({offset:ms/640,transform:pose(a,t,k,s)})),
    {duration:a.x||a.y?Motion.timings.returnKey:Motion.timings.returnHold});
-  returns.set(el,animation)
+  returns.set(el,animation);
+  if(el.matches('.actions>button')){
+   el.classList.add('returning');
+   const done=()=>{if(returns.get(el)===animation){el.classList.remove('returning');Optics.schedule()}};
+   animation.finished.then(done,done)
+  }
+  if(el.classList.contains('opticalSurface'))Optics.follow(animation)
  }
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
   const el=buttonFrom(e);if(!el)return;
   // Native pickers may consume pointerup while they own focus.
-  if(e.target.closest('select')&&e.pointerType==='mouse'){Motion.pulse(el);return}
+  if(e.target.closest('select')&&e.pointerType==='mouse'){
+   if(el.matches('.circleKey')&&!reduceMotion.matches)circleDown(el,e.pointerId,e.clientX,e.clientY,true);
+   else Motion.pulse(el);
+   return
+  }
   press(el,e.pointerId,e.clientX,e.clientY)
  },true);
  document.addEventListener('pointermove',e=>{
   const a=heldButtons.get(e.pointerId);if(!a)return;
   a.dx=e.clientX-a.X;a.dy=e.clientY-a.Y;
-  if(!a.frame)a.frame=requestAnimationFrame(t=>tickButton(a,t))
+  if(!a.frame)a.frame=requestAnimationFrame(t=>a.circle?circleFrame(a,t):tickButton(a,t))
  },{capture:true,passive:true});
  function releaseButtons(e){
   if(e.type==='blur'||e.type==='visibilitychange'){for(const a of heldButtons.values())endButton(a);return}
@@ -339,7 +417,9 @@
  document.addEventListener('visibilitychange',releaseButtons);
  document.addEventListener('click',e=>{
   const el=buttonFrom(e);
-  if(el&&e.detail===0&&!reduceMotion.matches&&e.target.tagName!=='SELECT')pulse(el)
+  if(el&&e.detail===0&&!reduceMotion.matches&&e.target.tagName!=='SELECT'){
+   if(el.matches('.circleKey'))circleDown(el,'key',0,0,true);else pulse(el)
+  }
  },true);
  // The two arrows are separate strokes. Engage with a short, synchronous
  // roll and pop. Disengage with the long spin from the rotation-lock clip.

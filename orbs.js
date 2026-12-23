@@ -224,7 +224,7 @@ const objectBadges=(()=>{
    badge(c,0,0,b.label);c.restore()
   }
   if(moving)frame=requestAnimationFrame(tick);
-  if(isolated)Optics.schedule(true)
+  if(isolated&&!queued)Optics.flush()
  }
  function update(targets,now){
   if(frame){cancelAnimationFrame(frame);frame=0}

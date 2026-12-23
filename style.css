@@ -42,7 +42,6 @@ main{position:relative;min-height:0;overflow:hidden}#space{width:100%;height:100
  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
  -webkit-mask-composite:xor;mask-composite:exclude
 }
-.optical{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;z-index:-1}
 :where(aside.glass,#trackBody,dialog,#glassPanel){--tint:var(--regular-alpha,.31);--blur:var(--regular-blur,4px)}
 dialog,#glassPanel,#meterDesk{
  --tint:calc(var(--regular-alpha,.31) + (1 - var(--regular-alpha,.31)) * .36 * var(--tint-boost,1));
@@ -154,7 +153,7 @@ footer.glass{margin:4px var(--pad) 17px;gap:20px;padding:0 25px;--radius:36px}
 #levels{display:grid;justify-items:end;gap:3px;width:110px;padding:0;border-radius:10px}#vu{width:100%;height:20px}
 #toast{position:fixed;bottom:calc(var(--f) + 12px);left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;pointer-events:none;padding:12px 20px;border-radius:24px;background:#22242bec;color:white;z-index:15}
 dialog{width:min(490px,94vw);padding:0;max-height:88dvh;color:var(--ink);}
-dialog::backdrop{background:#11131d33;backdrop-filter:blur(4px)}
+dialog::backdrop{background:#11131d22}
 dialog .panelTitle{padding:14px 16px 0 22px}#content{padding:15px 22px 22px;display:grid;gap:13px;line-height:1.5}
 #content button,#content select,.page button{background-color:#1719220d;min-height:39px;padding:0 14px;width:100%;max-width:none;background-position:right 14px center;border-radius:16px}
 #content select{padding-right:34px}#content .primary,.page .primary{background:var(--a);color:white}
@@ -220,8 +219,6 @@ p{color:var(--muted);margin:0;line-height:1.55}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 nav button{position:relative}nav button.active{background:none}
-nav:before{content:'';position:absolute;left:0;transform:translateX(var(--tab-x));top:4px;bottom:4px;width:var(--tab-w);border-radius:50px;background:#14151b11;transition:transform .36s cubic-bezier(.24,1.27,.42,1),width .3s}
-nav:active:not(:has(.pressing)):before{background:#ffffff34;box-shadow:inset .5px .5px 1px #fffa,0 3px 10px #191a2230;transform:translateX(var(--tab-x)) scale(1.07,1.18)}
 
 
 #angles button.on{background:var(--a);color:white}
@@ -262,7 +259,7 @@ dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 .dark body{background:#191a1c}
 
 
-.dark nav:before,.dark #tools button.on,.dark .track.sel,.dark .panelTitle #dismiss,.dark .meterNav,.dark #stats div{background:#ffffff19}
+.dark #tools button.on,.dark .track.sel,.dark .panelTitle #dismiss,.dark .meterNav,.dark #stats div{background:#ffffff19}
 .dark .trackTools button,.dark #editbar button,.dark .value,.dark #editbar #remove{color:#d5d6d9}
 .dark .trackTools button,.dark #editbar button,.dark #content button:not(.primary),.dark #content select,.dark .page button:not(.primary){background-color:#ffffff12}
 .dark #editbar button.on,.dark .trackTools button.on,.dark .primary{color:white;background-color:var(--a)}
@@ -385,7 +382,7 @@ button.pressing:not(.pick,#play){background-color:#16181e0f}
 dialog{--radius:28px}
 dialog .panelTitle{padding:14px 16px 3px 23px;gap:8px;flex:none}
 dialog .panelTitle strong{white-space:normal}
-dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
+/* The dialog itself filters the live backdrop. */
 #content{padding:12px 23px 23px}
 #content button{min-height:41px;white-space:normal;line-height:1.3}
 #content label .rangeUI{margin-top:3px}
@@ -418,7 +415,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  #controls{padding-inline:21px}
  .ctrl input[type=range]{height:32px}
  #menu{min-width:44px;min-height:44px}
- #hud .optical{display:block}
  #tools{padding:4px;gap:2px}
  #tools button{min-width:39px;min-height:39px}
  #tools i{margin-inline:2px}
@@ -446,7 +442,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  nav button svg{display:block;width:20px;height:20px}
  .actions{padding:3px}
  .actions :is(#theme,#glassButton){min-width:37px;width:37px;height:37px}
- nav:before{top:3px;bottom:3px}
  #roomTab svg{width:21px;height:21px}
  #hud{font-size:13px}
  #layout{font-size:11px}
@@ -488,7 +483,6 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
 @media(prefers-reduced-transparency:reduce){
  :root :is(.glass,nav,.actions,#menu,dialog,#hud,#glassPanel){background:#f2f3f6;-webkit-backdrop-filter:none;backdrop-filter:none}
  .dark :is(.glass,nav,.actions,#menu,dialog,#hud,#glassPanel){background:#303134}
- .optical{display:none}
 }
 /* Leave the range track edge-to-edge, with its touch area above it. */
 #seek{left:0;width:100%}
@@ -633,10 +627,8 @@ dialog::backdrop{background:#11131d2b;-webkit-backdrop-filter:blur(1.5px);backdr
  body{transition:background-color .44s cubic-bezier(.35,0,.35,1),color .28s}
 }
 
-/* These bars have only the uniform app background behind them. A live
-   backdrop here would refilter the entire transport on every clock tick. */
-.bar :is(nav,.actions,#menu),footer.glass{-webkit-backdrop-filter:none;backdrop-filter:none}
-#room .plainBelow{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* The transport has a constant backdrop. */
+footer.glass{-webkit-backdrop-filter:none;backdrop-filter:none}
 #levels,#timeline{contain:layout}
 /* Independent hit targets and surfaces. Contact adds depth without moving
    adjacent controls. The same plate lights under either transport mark. */
@@ -717,7 +709,7 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on){
 .indicator i::after{content:"";position:absolute;top:0;bottom:0;right:4.5px;
  border-radius:20px;width:3px;background:currentColor;
  transition:width 174ms cubic-bezier(.22,.64,.32,1)}
-.indicator.pressed i::after{width:8px;transition:width 120ms cubic-bezier(.21,.73,.32,1)}
+.indicator.pressed i::after{width:8px;transition:width 180ms cubic-bezier(.21,.73,.32,1)}
 .indicator.pressed i{cursor:grabbing}
 .indicator.lit{opacity:.45;transition-duration:.11s}
 .indicator:active i{cursor:grabbing}
@@ -739,8 +731,8 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on){
   transition-timing-function:var(--theme-curve);transition-duration:var(--time-theme)
  }
 }
-#menu,#showInspect{background:var(--coat)}
-.circleKey.held,#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
+#showInspect{background:var(--coat)}
+#showInspect.held{--tint:calc(.045 + .755 * var(--tint-boost))}
 .language,#mode,select,#content select{touch-action:manipulation}
 @media(prefers-reduced-transparency:reduce){
  :root :is(#room,.bar) .circleKey,#showInspect{background:#f5f5f7}
@@ -794,9 +786,8 @@ button.held:not(#play,#stop,#theme,.pick,.primary,.on){
  --radius:50%;position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;
  width:var(--diametro-boton-flotante);height:var(--diametro-boton-flotante);
  min-width:var(--diametro-boton-flotante);min-height:var(--diametro-boton-flotante);
- border-radius:50%;margin:0;padding:0;gap:0;color:var(--ink);background:var(--coat)
+ border-radius:50%;margin:0;padding:0;gap:0
 }
-.bar .circleKey:is(#add,#export,#languageKey,#add2){-webkit-backdrop-filter:none;backdrop-filter:none}
 .bar .circleKey:is(#add,#export) svg,.bar .utilityKey svg{
  width:min(24px,calc(var(--diametro-boton-flotante) * .56));height:min(24px,calc(var(--diametro-boton-flotante) * .56))
 }
@@ -860,88 +851,32 @@ footer .transport #loop.on svg{translate:0 0}
  .indicator.pressed i::after,#modal::backdrop{transition:none}
 }
 
-/* Óptica de borde → Efecto frosted → contenido → reflejo especular.
-   Blur the composite in one pass, with no separately filtered inner panel. */
- :root:not([data-solid]) #room :is(.opticalSurface,#showInspect.opticalSurface){
-  background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate
- }
- .opticalSurface>.optical{z-index:-2}
- :root:not([data-solid]) :is(#modal,#glassPanel,#meterDesk){
-  background:transparent;
-  -webkit-backdrop-filter:none;backdrop-filter:none
- }
- :root:not([data-solid]) .htmlLens{
-  position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:-2;
-  backdrop-filter:var(--lens)
- }
- :root:not([data-solid]) :where(.opticalSurface,#modal,#glassPanel,#meterDesk)::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
-  background:var(--coat);
-  -webkit-backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur));
-  backdrop-filter:saturate(var(--saturation,134%)) blur(var(--blur))
- }
- :root:not([data-solid]) .opticalSurface.plainBelow::before{-webkit-backdrop-filter:none;backdrop-filter:none}
-
 @media(prefers-reduced-motion:no-preference){
  .track,.track .num,.track .pick,.trackTools button,
  .meterNav button,#editbar button,#levels #peak{
   transition:color var(--time-tint) var(--color-curve),background-color var(--time-tint) var(--color-curve)
  }
 }
-/* Native-resolution WebKit film, with bleed outside the clipping contour. */
-:root:not([data-clear-edge]) .sceneComposite:has(>.sceneFrost:not([hidden]))>.optical{visibility:hidden}
-.sceneFrost{position:absolute;inset:0;z-index:-2;overflow:hidden;border-radius:inherit;pointer-events:none}
-.sceneFrost canvas{
- position:absolute;left:calc(-1 * var(--bleed));top:calc(-1 * var(--bleed));
- width:calc(100% + 2 * var(--bleed));height:calc(100% + 2 * var(--bleed));
- filter:saturate(var(--saturation,134%)) blur(var(--blur))
-}
-/* The outer shadows and specular borders stay put as the thumb moves.
-   Restore the two costly inset highlights with the final full-size film. */
-:root[data-tuning] :is(.glass,nav,.actions,#menu,#hud){
- box-shadow:var(--outer-shadow);transition-property:background-color,color
-}
-.sceneFrost canvas:has(+.filmSample){display:none}
-.sceneFrost canvas.filmSample{inset:0;width:100%;height:100%;filter:none}
-/* A single local mask clips both tint and diffusion. */
-.sceneFrost::after{content:"";position:absolute;inset:0;background:var(--coat)}
-:root:not([data-solid]) .sceneComposite:has(>.sceneFrost:not([hidden]))::before{content:none}
-
-/* At maximum clarity a large surface keeps only a light interior film.
-   The mask belongs to the frost, never to the refracted scene. Each of
-   the six sections measures distance to the same rounded contour. */
-:root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk,#glassPanel,#modal)::before,
-:root[data-clear-edge] :is(#trackBody,#inspector,#meterDesk,#glassPanel,#modal)>.sceneFrost{
- --r:var(--radius);
- --span:calc(100% - var(--r) * 2);
- --clear:var(--lip-width);
- --inside:calc(var(--clear) + 10px);
- --fade:transparent var(--clear),#0002 calc(var(--clear) + 2.5px),#000d calc(var(--inside) - 2.5px),#000 var(--inside),
-  #000 calc(100% - var(--inside)),#000d calc(100% - var(--inside) + 2.5px),#0002 calc(100% - var(--clear) - 2.5px),transparent calc(100% - var(--clear));
- --curve:#000 calc(var(--r) - var(--inside)),#000d calc(var(--r) - var(--inside) + 2.5px),
-  #0002 calc(var(--r) - var(--clear) - 2.5px),transparent calc(var(--r) - var(--clear));
- --corner:var(--r) var(--r) no-repeat;
- --film:linear-gradient(rgb(0 0 0 / var(--film-cover)) 0 0),
-  linear-gradient(to bottom,var(--fade)) center / var(--span) 100% no-repeat,
-  linear-gradient(to right,var(--fade)) center / 100% var(--span) no-repeat,
-  radial-gradient(circle at right bottom,var(--curve)) top left / var(--corner),
-  radial-gradient(circle at left bottom,var(--curve)) top right / var(--corner),
-  radial-gradient(circle at right top,var(--curve)) bottom left / var(--corner),
-  radial-gradient(circle at left top,var(--curve)) bottom right / var(--corner);
- -webkit-mask:var(--film);mask:var(--film)
-}
-
-/* An overlay clips its own frost and edge to the same rounded box.
-   The playback and room layers remain unfiltered siblings. */
-:is(#meterDesk,#glassPanel,#modal)>.optical{z-index:-2;border-radius:inherit}
-#glassPanel{isolation:isolate;overflow:hidden}
-/* Panels outside the scene still need a surface over the mixer. */
-:root:not([data-solid]) :is(#meterDesk,#glassPanel,#modal).sceneComposite.plainBelow{
- background:var(--stage,#e5e6e8)
-}
-.dark{--stage:#191a1c}
-.bar{z-index:15}
+/* One contour, one continuous backdrop. The tint spans the whole lens,
+   including the rays and rounded corners. The optical surface itself owns
+   the filter, so it always sees the current DOM and the current room. */
+:root{--stage:#e5e6e8;--bar:#ecedf1}
+.dark{--stage:#191a1c;--bar:#242426}
+.bar{z-index:15;background-color:var(--bar);overflow:visible}
+.bar::before{content:"";position:absolute;z-index:-1;pointer-events:none;
+ inset:calc(0px - env(safe-area-inset-top)) calc(0px - env(safe-area-inset-right)) 0 calc(0px - env(safe-area-inset-left));background-color:inherit}
 .bar:has(#glassPanel:not([hidden])){z-index:34}
+#glassPanel{isolation:isolate;overflow:hidden}
+#refraction{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+:root:not([data-solid]) .opticalSurface{
+ -webkit-backdrop-filter:saturate(var(--saturation)) blur(var(--blur));
+ backdrop-filter:var(--lens) saturate(var(--saturation)) blur(var(--blur))
+}
+/* The shared WebGL layer has already integrated the room rays at full
+   resolution. Keep the system filter for HTML below floating overlays. */
+:root[data-rendered-glass][data-software-film]:not([data-solid]) .opticalSurface{
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}
 /* Meter overlay. Both horizontal edges are supplied by positionMeter().
    The scrolling middle keeps additional measurements available at any height. */
 #meterDesk{
@@ -1027,4 +962,91 @@ footer .transport #loop.on svg{translate:0 0}
 }
 @media(min-width:470px) and (max-width:565px) and (max-height:455px){
  .bar nav button{font-size:0;gap:0;padding:0;min-width:34px}
+}
+/* The coat changes opacity on an independent compositing layer. The
+   specular highlights and the hit targets do not need repainting. */
+:root:not([data-solid]) .opticalSurface:not(.circleKey),:root:not([data-solid]) footer.glass{
+ background:transparent;
+}
+.glassCoat{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+ background:rgb(var(--milk));will-change:opacity}
+:root[data-solid] .glassCoat{display:none}
+:root:not([data-solid]) .bar :is(nav,.actions,.circleKey).opticalSurface{
+ -webkit-backdrop-filter:blur(1px);backdrop-filter:var(--lens) blur(1px)
+}
+/* A pressed action can leave the shared rail. Give it its own live
+   lens, including during the elastic return across the lower boundary. */
+:root:not([data-solid]) .bar .actions>button.opticalSurface{
+ -webkit-backdrop-filter:none;backdrop-filter:none;--blur:1px;--saturation:110%
+}
+:root:not([data-solid]) .bar .actions:has(>.held,>.returning){
+ -webkit-backdrop-filter:none;backdrop-filter:none
+}
+:root:not([data-solid]) .bar .actions>button.opticalSurface:is(.held,.returning){
+ z-index:20;position:relative;background-color:rgb(var(--milk)/.26);
+ -webkit-backdrop-filter:blur(1px);backdrop-filter:var(--lens,blur(0px)) blur(1px)
+}
+/* WebKitGTK lacks a working compositor backdrop on some installations.
+   Blur only the individual live controls covered by a floating window. */
+:root[data-software-film] [data-covered]{filter:blur(3px);opacity:.78}
+:root[data-software-film] #modal #content button:not(.primary){
+ background-color:rgb(var(--milk) / .48)
+}
+
+/* BCC / BCO, median colour in the annulus between the glyph and the rim.
+   The underlying solid header supplies part of that colour. */
+:root{--key-milk:255 255 255;--key-cover:.075}
+.dark{--key-milk:255 252 253;--key-cover:.31}
+:root:not([data-solid]) .bar .circleKey.opticalSurface{
+ --contact:0;
+ background:radial-gradient(ellipse 83% 73% at 50% 57%,#ffffff04,transparent 68%),
+  linear-gradient(rgb(255 255 255 / var(--contact)) 0 0),rgb(var(--key-milk) / var(--key-cover));
+ box-shadow:inset 0 .8px 1px #fff9,inset 0 -.65px 1px #fffc,0 2px 7px #10131c0b;
+ transition:none
+}
+:root.dark:not([data-solid]) .bar .circleKey.opticalSurface{
+ box-shadow:inset 0 .8px 1px #ffffff47,inset 0 -.6px 1px #ffffff30,0 2px 7px #0002
+}
+.bar .circleKey.keyContact{z-index:30;will-change:transform}
+:root.dark .bar .circleKey.keyContact{color:color-mix(in srgb,#151619 calc(100% * var(--contact)),var(--ink))}
+:root:not([data-solid]) .bar .circleKey.keyContact{
+ -webkit-backdrop-filter:blur(1px) saturate(116%);
+ backdrop-filter:var(--lens) blur(1px) saturate(116%)
+}
+
+/* Three rails, one continuous travelling selection. */
+#viewChoices{display:flex;position:relative;gap:inherit;align-items:center}
+.meterNav{position:relative;isolation:isolate}
+.segmented{touch-action:none;overflow:visible;--selected:#e3e2e4;--neutral:#16171a;--rim:#6d6b6e75}
+.dark .segmented{--selected:#0c0c0d;--neutral:#f9f9fb;--rim:#020204ed}
+.meterNav.segmented{background:rgb(255 255 255/.50);box-shadow:inset 0 0 0 .5px #17181f13}
+.dark .meterNav.segmented{background:#222225d9;box-shadow:inset 0 0 0 .5px #ffffff16}
+.segmented>button,#tools .segmented>button,.meterNav.segmented>button.on,.bar nav.segmented>button{
+ position:relative;z-index:1;background:transparent;box-shadow:none;
+ color:var(--neutral);font-weight:625;transition:none;touch-action:none;animation:none
+}
+.segmented>button:is(.on,.active),#tools .segmented>button.on,
+.meterNav.segmented>button.on,.bar nav.segmented>button.active{color:var(--a)}
+.segmented.bending>button{opacity:0}
+.segmented.tracking{z-index:3;will-change:scale}
+.segmentPill,.segmentInk,.segmentLens,.segmentPill::before,.segmentLens::after{
+ position:absolute;pointer-events:none;top:0;left:0;border-radius:999px
+}
+.segmentPill{z-index:0;--contact:0}
+.segmentPill::before{content:"";inset:0;background-color:var(--selected);opacity:calc(1 - var(--contact))}
+.segmentLens{inset:0;opacity:var(--contact);
+ background:linear-gradient(180deg,#ffffff30,#605f670c 18%,#fff2 39%,transparent 68%,#fff3);
+ box-shadow:inset 0 5px 6px #50546214,inset 0 -2px 4px #abaec015,0 5px 7px #2f32401c,0 1px 2px #0001}
+.dark .segmentLens{background:linear-gradient(180deg,#0c0c0e23,#ffffff07 36%,#ffffff08 71%,#0a0a0c20);
+ box-shadow:inset 0 4px 8px #0002,inset 0 -4px 6px #ffffff05,0 5px 7px #0002}
+.segmentLens::after{content:"";inset:0;padding:.83px;
+ background:conic-gradient(from 0deg,var(--rim),#b29c7b68 51deg,#82cafc80 71deg,var(--rim) 90deg,
+  #fead566a 109deg,var(--rim) 132deg,var(--rim) 225deg,#57c6ea82 253deg,var(--rim) 270deg,#ffd36860 294deg,var(--rim) 322deg);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude}
+.segmentInk{z-index:2;width:100%;height:100%;border-radius:0}
+@media(prefers-reduced-transparency:reduce){
+ .meterNav.segmented{background:#f6f7fa}
+ .dark .meterNav.segmented{background:#38383c}
 }

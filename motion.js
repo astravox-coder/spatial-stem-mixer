@@ -42,6 +42,25 @@ const Motion=(()=>{
  const downCurve=[[0,0],[16,.06],[33,.39],[50,.65],[68,.82],[84,.967],[112,1.072],[146,1.058],[202,1.01],[255,1]];
  const upCurve=[[0,1],[32,.94],[64,.73],[98,.52],[142,.31],[187,.146],[242,.04],[305,0],[400,0]];
  const slider=Object.freeze({downCurve,upCurve});
+ // BCC / BCO. The contact flash and the envelope have different clocks.
+ // These are diameters in the 88-pixel reference, normalised at playback.
+ const diameterDown=[[0,88],[16,89],[33,94],[50,100],[67,106],[83,112],[100,116],[117,119],[150,122],[185,122],[245,120],[288,120]];
+ const diameterUp=[[0,120],[20,119],[35,116],[65,110],[98,100],[132,90],[165,83],[200,78],[220,78],[253,81],[300,85],[350,88],[398,90],[459,89.8],[535,88],[600,87.6],[692,88]];
+ const flashDown=[[0,0],[17,.22],[33,.60],[50,.88],[67,1]];
+ const flashUp=[[0,1],[55,1],[80,.94],[115,.76],[150,.56],[200,.33],[270,.16],[350,.065],[460,.015],[575,0]];
+ // rebotes.mov, t=0 at 1.822 s. The three components are the signed
+ // excursion, the longitudinal deformation and the transverse deformation.
+ const pullBack=[
+  [0,1,1,1],[16,.954,.99,.96],[33,.79,.899,.90],[50,.62,.77,.82],
+  [66,.452,.62,.73],[83,.307,.461,.62],[100,.195,.282,.49],
+  [116,.096,.128,.33],[133,.011,0,.18],[150,-.05,-.126,.08],
+  [183,-.117,-.257,0],[216,-.127,-.305,-.029],[250,-.108,-.255,-.043],
+  [283,-.080,-.197,-.031],[316,-.046,-.10,-.014],[350,0,-.009,0],
+  [384,.028,.035,.009],[425,.049,.075,.01],[472,.031,.052,.006],
+  [528,.008,.009,0],[565,-.006,-.014,-.002],[640,-.017,-.034,-.003],
+  [701,-.009,-.019,-.001],[786,0,0,0]
+ ];
+ const circular=Object.freeze({diameterDown,diameterUp,flashDown,flashUp,pullBack});
  const recoil=[
    [0,1,1,1],[18,.95,.96,.956],[52,.70,.8,.71],[85,.39,.51,.38],
    [120,.105,.2,.06],[151,-.05,.036,-.16],[181,-.117,-.018,-.36],
@@ -102,5 +121,5 @@ const Motion=(()=>{
  const root=document.documentElement.style;
  root.setProperty('--pulse-peak',peak);
  for(const key of ['pulse','contact','theme','tint','scrollFade','scrollOut','close'])root.setProperty('--time-'+key,timings[key]+'ms');
- return Object.freeze({timings,resistance,traction,anchor,indicator,slider,recoil,shift,viewpoint,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
+ return Object.freeze({timings,resistance,traction,anchor,indicator,slider,circular,recoil,shift,viewpoint,pulse,pulseScale,contact,conceal,tone,lerp,smooth,sample,reduced})
 })();

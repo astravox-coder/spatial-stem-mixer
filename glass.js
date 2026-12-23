@@ -1,7 +1,7 @@
 'use strict';
 function applyTheme(){
  document.documentElement.classList.toggle('dark',darkMode);
- document.querySelector('[name="theme-color"]').content=darkMode?'#191a1c':'#e5e6e8';
+ document.querySelector('[name="theme-color"]').content=darkMode?'#242426':'#ecedf1';
  pressed($('theme'),darkMode);
  const themeKey=darkMode?'Modo claro':'Modo oscuro';
  $('theme').dataset.aria=$('theme').dataset.tip=themeKey;
@@ -68,7 +68,7 @@ function switchAppearance(){
  const motion=!reduceMotion.matches&&!document.hidden;
  const apply=()=>{
   if(switchId!==id)return;
-  applyTheme();
+  applyTheme();Optics.refresh();
   if(motion&&!$('room').hidden){renderRoom();renderPad();Optics.flush()}
  };
  appearance?.skipTransition();appearance=null;
@@ -91,7 +91,7 @@ function switchAppearance(){
  }
  // Older browsers: dissolve old canvas pixels in place over live ones.
  rootUI.dataset.blending='colors';
- for(const c of document.querySelectorAll('canvas:not(.oldCanvas)')){
+ for(const c of document.querySelectorAll('canvas:not(.oldCanvas,#refraction)')){
   if(!c.width||!c.height||!c.clientWidth||c.getBoundingClientRect().top>innerHeight)continue;
   const copy=document.createElement('canvas');copy.className='oldCanvas';
   copy.setAttribute('aria-hidden','true');
@@ -119,8 +119,7 @@ function glassPopover(open){
  Windows.positionPopover();Windows.reveal(glassPanel)
 }
 glassButton.onclick=()=>glassPopover(glassButton.getAttribute('aria-expanded')!=='true');
-// Some engines send change events before the pointer has lifted. Keep
-// the same set of film samples even if the finger pauses and resumes.
+// A pointer may still own a control when its first change event fires.
 const tintInput=$('glassAmount');
 let tintPointer=null,tintDirty=false;
 function finishAdjustment(e){
@@ -159,16 +158,6 @@ matchMedia('(max-width: 959px)').addEventListener('change',e=>{
  highlightSelection()
 });
 
-// Track the selected segment as a single lens instead of flashing two fills.
-const segmentBar=document.querySelector('nav');
-function alignTab(){
- const active=segmentBar.querySelector('.active');
- segmentBar.style.setProperty('--tab-x',active.offsetLeft+'px');
- segmentBar.style.setProperty('--tab-w',active.offsetWidth+'px')
-}
-new ResizeObserver(alignTab).observe(segmentBar);
-new MutationObserver(alignTab).observe(segmentBar,{attributes:true,attributeFilter:['class'],subtree:true});
-alignTab();
 for(const el of document.querySelectorAll('#panel,#inspector')){
  el.addEventListener('pointerdown',()=>{
   for(const item of document.querySelectorAll('#panel,#inspector'))item.style.zIndex=item===el?7:3

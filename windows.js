@@ -8,13 +8,6 @@ const Windows=(()=>{
  const player=document.querySelector('footer'),monitor=player.querySelector('.monitor');
  const fixed=[$('tools'),$('layout'),$('hud'),$('showInspect')];
  const saved=new Map(),entrances=new Map(),visible=new Set(),scrollbars=[];
- const landing=new WeakMap();
- function surfaceRect(el){
-  // Sample the resting box once. Its texture then travels with the
-  // opening animation, including when the transform is on its parent.
-  const owner=el===$('trackBody')?panel:el;
-  return entrances.has(owner)&&landing.has(el)?landing.get(el):el.getBoundingClientRect()
- }
  const gap=12;
  let enabled=false,dragging=null,dirty=false,frame=0;
  function rect(x,y,w,h){return {x,y,w,h,r:x+w,b:y+h}}
@@ -221,7 +214,7 @@ const Windows=(()=>{
   }
   const target=el===modal?origins.get(el)||origin(el):origin(el)||origins.get(el);
   const a=Motion.conceal(el,target);
-  exits.set(el,a);
+  exits.set(el,a);Optics.follow(a);
   a.onfinish=()=>{
    if(exits.get(el)!==a)return;
    interrupt(el);finish?.()
@@ -244,8 +237,6 @@ const Windows=(()=>{
   flash(el,true);
   if(reduceMotion.matches)return;
   const b=el.getBoundingClientRect();
-  landing.set(el,b);
-  if(el===panel)landing.set($('trackBody'),$('trackBody').getBoundingClientRect());
   el.style.transformOrigin=point?clamp(point.x-b.left,0,b.width)+'px '+clamp(point.y-b.top,0,b.height)+'px':'50% 0';
   // The tray grows downwards from its top edge. Most of the travel
   // finishes by 200 ms, followed by a small damped correction.
@@ -259,7 +250,7 @@ const Windows=(()=>{
    {offset:.84,scale:'.999 .999',opacity:1},
    {offset:1,scale:'1',opacity:1}
   ],{duration:Motion.timings.open,easing:'linear'});
-  entrances.set(el,a);
+  entrances.set(el,a);Optics.follow(a);
   a.finished.catch(()=>{}).then(()=>{if(entrances.get(el)===a)entrances.delete(el);Optics.schedule()})
  }
  // Constrain the swept edges, not just the final rectangle. A single
@@ -537,6 +528,6 @@ const Windows=(()=>{
   for(const p of [room,...panes,$('showInspect')])if(p.offsetWidth)visible.add(p);
   arrange();for(const p of panes)flash(p,true)
  }
- return {init,surfaceRect,reveal,hide,interrupt,openDialog,dismiss,positionPopover,reset,request,arrange,flash,fit,sweep,attachScroll}
+ return {init,reveal,hide,interrupt,openDialog,dismiss,positionPopover,reset,request,arrange,flash,fit,sweep,attachScroll}
 })();
 function resetWindow(p){Windows.reset(p)}

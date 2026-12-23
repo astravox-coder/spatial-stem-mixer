@@ -11,13 +11,12 @@ const Optics=(()=>{
  const frosted=(f,t=f*f)=>({
   '--clear-blur':(8*f+10*t)+'px','--regular-blur':(1.15+12*f+11*t)+'px',
   '--glass-alpha':.021+.652*f+.17*t,'--regular-alpha':.125+.56*f+.16*t,
-  '--film-cover':Motion.smooth(f/.42),'--lip-width':profile.width+'px',
   '--tint-boost':Motion.smooth(f/.28),'--saturation':(100+34*Motion.smooth(f/.38))+'%',
  });
  let amount=24;
  try{const v=localStorage.getItem('spatialTint');if(v!==null&&Number.isFinite(+v))amount=clamp(+v,0,100)}catch{}
- const layers=[],native=[],surfaces=new Map();
- let power=1,scheduleId=0,sceneVersion=0,tintFrame=0,commitTimer=0;
+ const layers=[],surfaces=new Map();
+ let power=1,scheduleId=0,sceneVersion=0;
  function ray(s){
   const a=clamp(s,0,.9999),angle=Math.asin(a);
   return Math.tan(angle-Math.asin(a/1.5))*(.65+.48*Math.sqrt(1-a*a))
@@ -60,286 +59,240 @@ const Optics=(()=>{
   if(surfaces.size>=10)surfaces.delete(surfaces.keys().next().value);
   surfaces.set(key,a);return a
  }
- // Popovers can refract HTML with a displacement map where supported.
+ // Blink supports SVG displacement of the live HTML backdrop. This map
+ // contains ray vectors only. Neutral pixels leave the entire interior
+ // undistorted, even when a window is resized or animated.
+ const nativeRays=!!window.chrome&&CSS.supports('backdrop-filter','url(#lens)');
+ // Safari applies the system blur to the refracted scene and the live
+ // controls in one pass. WebKitGTK can advertise the property without
+ // compositing it, so retain the integrated shader film on that port.
+ const softwareFilm=!nativeRays&&(
+  !(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))||
+  (CSS.supports('-webkit-backdrop-filter','blur(1px)')&&/Linux|BSD/.test(navigator.platform)));
+ root.toggleAttribute('data-software-film',softwareFilm);
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+ const masks=new Map();
  svg.setAttribute('aria-hidden','true');svg.style='position:fixed;width:0;height:0;pointer-events:none';
- document.body.append(svg);
- function lensTexture(el,w,h){
-  const r=Math.min(w/2,h/2,parseFloat(getComputedStyle(el).borderRadius)),mapping=map(w,h,r);
-  const c=document.createElement('canvas');c.width=w;c.height=h;
-  const ctx=c.getContext('2d'),im=ctx.createImageData(w,h),a=im.data;
-  // Zero displacement throughout the interior.
-  for(let j=0;j<a.length;j+=4){a[j]=a[j+1]=128;a[j+3]=255}
-  for(let i=0;i<mapping.length;i+=stride){
-   const k=(mapping[i]+mapping[i+1]*w)*4;
-   a[k]+=mapping[i+2]*10;a[k+1]+=mapping[i+3]*10
-  }
-  ctx.putImageData(im,0,0);return c.toDataURL()
+ if(nativeRays)document.body.append(svg);
+ function geometry(L){
+  const {el}=L,w=el.offsetWidth,h=el.offsetHeight;
+  if(!w||!h)return false;
+  const half=Math.min(w,h)/2;
+  const r=el.classList.contains('circleKey')?half:Math.min(half,parseFloat(getComputedStyle(el).borderRadius)||0);
+  L.w=w;L.h=h;L.r=r;
+  return r>0
  }
- function svgLens(L){
-  const {el,id}=L,w=el.clientWidth,h=el.clientHeight;
-  if(!w||!h||w*h>950000||reduced.matches){el.style.removeProperty('--lens');return}
-  let filter=$(id);
-  if(!filter){
-   filter=document.createElementNS(ns,'filter');filter.id=id;
-   for(const [k,val] of Object.entries({'color-interpolation-filters':'sRGB',x:'0%',y:'0%',width:'100%',height:'100%'}))filter.setAttribute(k,val);
-   svg.append(filter)
+ function nativeLens(L){
+  if(!geometry(L)||reduced.matches||L.w*L.h>1400000){
+   L.el.style.removeProperty('--lens');L.key='';return
   }
-  filter.innerHTML='<feImage width="'+w+'" height="'+h+'" x="0" y="0" preserveAspectRatio="none" href="'+lensTexture(el,w,h)+'" result="rays"/><feDisplacementMap in="SourceGraphic" in2="rays" xChannelSelector="R" yChannelSelector="G" scale="'+power*25.5+'"/>';
-  el.style.setProperty('--lens','url(#'+id+')')
- }
- // Keep a full backing sheet only for browsers that composite the frost
- // here. Other browsers sample small crops under the refractive edges.
- const sheet=document.createElement('canvas'),read=sheet.getContext('2d',{willReadFrequently:true,alpha:false});
- const needsComposite=!('filter' in read)||CSS.supports('-webkit-touch-callout','none');
- // All effects belong to the window they decorate. The WebKit edge
- // sampler uses the difference of two client rects, so header height,
- // safe-area insets and zoom never enter as an extra offset.
- let sceneKey='';
- function background(ox,oy,w,h,dx,dy,bounds,pad){
-  const W=cv.width,H=cv.height,base=darkMode?'#191a1c':'#e5e6e8';
-  const l=Math.max(0,Math.floor(Math.max(bounds[0],ox-pad*dx))),
-        t=Math.max(0,Math.floor(Math.max(bounds[1],oy-pad*dy))),
-        r=Math.min(W,Math.ceil(Math.min(bounds[2],ox+(w+pad)*dx))),
-        b=Math.min(H,Math.ceil(Math.min(bounds[3],oy+(h+pad)*dy)));
-  const sw=Math.max(2,r-l),sh=Math.max(2,b-t);
-  const key=[sceneVersion,W,H,darkMode].join();
-  const x=needsComposite?0:l,y=needsComposite?0:t;
-  const width=needsComposite?W:sw,height=needsComposite?H:sh;
-  if(!needsComposite||key!==sceneKey){
-   // Grow in blocks so orbiting never reallocates the sheet each frame.
-   if(needsComposite?sheet.width!==W:sheet.width<width)sheet.width=needsComposite?W:Math.ceil(width/128)*128;
-   if(needsComposite?sheet.height!==H:sheet.height<height)sheet.height=needsComposite?H:Math.ceil(height/128)*128;
-   read.fillStyle=base;read.fillRect(0,0,width,height);
-   for(const layer of [cv,$('badges')])read.drawImage(layer,x,y,width,height,0,0,width,height);
-   sceneKey=key
-  }
-  return {src:read.getImageData(l-x,t-y,sw,sh).data,sw,sh,l,t}
- }
- // On WebKit, a backdrop on a negative-z pseudo-element can miss the
- // compositor's scene. Feed the same two images to a normal CSS filter
- // on one native-resolution canvas. The overscan prevents dark seams.
- function addComposite(L){
-  const clip=document.createElement('div'),image=document.createElement('canvas');
-  clip.className='sceneFrost';clip.setAttribute('aria-hidden','true');clip.hidden=true;
-  clip.append(image);L.el.append(clip);L.el.classList.add('sceneComposite');
-  L.clip=clip;L.image=image;L.paint=image.getContext('2d')
- }
- function composite(L,w,h,k,ox,oy,dx,dy){
-  const {image,paint:p,clip,c}=L;
-  // A fixed overscan keeps the image buffer stable as the tint changes.
-  const inset=Math.ceil((L.large?68:48)*k),pad=inset/k+'px';
-  const W=w+2*inset,H=h+2*inset;
-  if(image.width!==W||image.height!==H){
-   image.width=W;image.height=H;image.style.setProperty('--bleed',pad)
-  }
-  p.fillStyle=darkMode?'#191a1c':'#e5e6e8';p.fillRect(0,0,W,H);
-  p.drawImage(sheet,ox-inset*dx,oy-inset*dy,W*dx,H*dy,0,0,W,H);
-  p.drawImage(c,inset,inset);
-  clip.hidden=false;
-  if(L.live)endPreview(L)
- }
- // During a tint gesture, blend the two closest samples of the current
- // surface. Each level reuses the previous one at half size. We never
- // read pixels back or run a variable full-resolution blur per input.
- function previewFrost(L,styles){
-  if(!L.clip||L.clip.hidden)return;
-  if(!L.live){
-   const c=document.createElement('canvas');
-   c.className='filmSample';L.clip.append(c);
-   const d=Math.min(2,devicePixelRatio||1);
-   c.width=Math.ceil(L.c.width/d);c.height=Math.ceil(L.c.height/d);
-   L.live={c,ctx:c.getContext('2d',{alpha:false}),levels:[L.image],d}
-  }
-  const {c,ctx,levels,d}=L.live;
-  let r=parseFloat(styles[L.large?'--regular-blur':'--clear-blur']);
-  if(L.overlay)r+=L.el===$('meterDesk')?3+6*styles['--tint-boost']:1.8+4.2*styles['--tint-boost'];
-  const level=clamp(Math.log2(Math.max(1,2*d*r)),0,7),low=Math.floor(level),high=Math.ceil(level);
-  while(levels.length<=high){
-   const a=levels.at(-1),b=document.createElement('canvas');
-   b.width=Math.max(1,Math.ceil(a.width/2));b.height=Math.max(1,Math.ceil(a.height/2));
-   b.getContext('2d',{alpha:false}).drawImage(a,0,0,b.width,b.height);levels.push(b)
-  }
-  const w=L.c.width/L.image.width,h=L.c.height/L.image.height;
-  function pass(a,opacity){
-   ctx.globalAlpha=opacity;
-   ctx.drawImage(a,(1-w)*a.width/2,(1-h)*a.height/2,w*a.width,h*a.height,0,0,c.width,c.height)
-  }
-  pass(levels[low],1);
-  if(high!==low)pass(levels[high],level-low)
- }
- function endPreview(L){
-  if(!L.live)return;
-  // Release the temporary backing stores promptly on memory-limited iPads.
-  L.live.c.remove();
-  L.live.c.width=0;
-  for(const level of L.live.levels)if(level!==L.image)level.width=0;
-  L.live=null
- }
- function clearLayer(L){endPreview(L);L.c.hidden=true;if(L.clip)L.clip.hidden=true;L.key=null}
- // Bilinear samples from the composited room. No DOM snapshots, solid
- // highlights or object-specific sprites are added to the glass.
- function tap(rgb,src,w,h,x,y,weight){
-  const X=clamp(x,0,w-1.001),Y=clamp(y,0,h-1.001),x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0;
-  const a=4*(y0*w+x0),b=a+4*w;
-  const l=(1-fx)*weight,r=fx*weight,tl=(1-fy)*l,tr=(1-fy)*r,bl=fy*l,br=fy*r;
-  for(let j=0;j<3;j++)rgb[j]+=tl*src[a+j]+tr*src[a+4+j]+bl*src[b+j]+br*src[b+4+j]
- }
- function renderSurface(L,room){
-  const {el,c,ctx}=L;
-  if(reduced.matches||!el.offsetWidth||!el.offsetHeight||!room.width||!room.height){clearLayer(L);return}
-  // An exiting pane carries its last local sample as it shrinks.
-  if(el.closest('[data-leaving]'))return;
-  const b=Windows.surfaceRect(el),x=b.left-room.left,y=b.top-room.top;
-  const bounds=window.roomBounds;
-  const reach=profile.width*profile.reach*profile.outer+1;
-  const plain=bounds&&(x+b.width+reach<bounds[0]||y+b.height+reach<bounds[1]||x-reach>bounds[2]||y-reach>bounds[3]);
-  el.classList.toggle('plainBelow',!!plain);
-  if(!b.width||!b.height||plain||!L.clip&&bounds&&
-    x+40<bounds[0]&&y+40<bounds[1]&&x+b.width-40>bounds[2]&&y+b.height-40>bounds[3]){
-   clearLayer(L);return
-  }
-  const k=Math.min(2,devicePixelRatio||1),w=Math.round(el.offsetWidth*k),h=Math.round(el.offsetHeight*k);
-  if(w<2||h<2)return;
-  const key=[sceneVersion,x,y,b.width,b.height,w,h,power,darkMode].join();
-  c.hidden=false;if(L.key===key)return;L.key=key;
-  if(!L.map||c.width!==w||c.height!==h){
-   c.width=w;c.height=h;
-   const r=Math.min(w/2,h/2,parseFloat(getComputedStyle(el).borderRadius)*k);
-   L.map=map(w,h,r,k);L.im=ctx.createImageData(w,h);L.strip=Math.ceil(r+1)
-  }
-  const mapData=L.map,target=L.im.data;
-  const sx=cv.width/room.width,sy=cv.height/room.height;
-  const ox=x*sx,oy=y*sy,dx=b.width*sx/w,dy=b.height*sy/h;
-  const area=bounds?[bounds[0]*sx,bounds[1]*sy,bounds[2]*sx,bounds[3]*sy]:[0,0,cv.width,cv.height];
-  const margin=power*(profile.width*k+1.5)+2;
-  const {src,sw,sh,l,t}=background(ox,oy,w,h,dx,dy,area,margin);
-  const base=darkMode?[25,26,28]:[229,230,232];
-  const left=(l-ox)/dx-margin,right=(l+sw-ox)/dx+margin;
-  const top=(t-oy)/dy-margin,bottom=(t+sh-oy)/dy+margin;
-  const rgb=new Float32Array(3),outside=new Float32Array(3);
-  for(let i=0;i<mapData.length;i+=stride){
-   const u=mapData[i],v=mapData[i+1],p=4*(v*w+u);
-   if(u<left||u>right||v<top||v>bottom){
-    target[p]=base[0];target[p+1]=base[1];target[p+2]=base[2];target[p+3]=255*mapData[i+4];continue
+  const {w,h,r}=L,key=[w,h,r,+L.header].join('/');
+  if(key===L.key)return;
+  L.key=key;
+  let def=masks.get(key);
+  if(!def){
+   const mapping=map(w,h,r);
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   const ctx=c.getContext('2d'),im=ctx.createImageData(w,h),a=im.data;
+   for(let j=0;j<a.length;j+=4){a[j]=a[j+1]=128;a[j+3]=255}
+   for(let i=0;i<mapping.length;i+=stride){
+    const j=(mapping[i]+mapping[i+1]*w)*4;
+    a[j]+=mapping[i+2]*10;a[j+1]+=mapping[i+3]*10
    }
-   const ix=ox-l+(u+.5)*dx-.5,iy=oy-t+(v+.5)*dy-.5;
-   const du=power*mapData[i+2]*dx,dv=power*mapData[i+3]*dy;
-   const X=ix+du,Y=iy+dv;
-   const ax=power*mapData[i+6]*dx,ay=power*mapData[i+7]*dy;
-   const wide=ax*ax+ay*ay>.38;
-   rgb[0]=rgb[1]=rgb[2]=0;
-   tap(rgb,src,sw,sh,X,Y,wide?.4:1);
-   if(wide){
-    tap(rgb,src,sw,sh,X-ax,Y-ay,.3);
-    tap(rgb,src,sw,sh,X+ax,Y+ay,.3)
-   }
-   // A weaker exterior ray catches a subject before physical contact
-   // from the opposite side, without dimming a bright primary image.
-   let reflection=mapData[i+5];
-   if(reflection>.012){
-    outside[0]=outside[1]=outside[2]=0;
-    tap(outside,src,sw,sh,ix-profile.outer*du,iy-profile.outer*dv,1);
-    reflection*=clamp(1+((outside[0]+2*outside[1]+outside[2])-(rgb[0]+2*rgb[1]+rgb[2]))/640,0,1);
-    for(let j=0;j<3;j++)rgb[j]+=(outside[j]-rgb[j])*reflection
-   }
-   target[p]=rgb[0];target[p+1]=rgb[1];target[p+2]=rgb[2];target[p+3]=255*mapData[i+4]
+   ctx.putImageData(im,0,0);
+   const filter=document.createElementNS(ns,'filter');
+   const reach=L.header?profile.reach:power;
+   const id='rays-'+w+'-'+h+'-'+String(r).replace('.','-')+(L.header?'-header':'');
+   for(const [k,val] of Object.entries({id,'color-interpolation-filters':'sRGB',x:'0%',y:'0%',width:'100%',height:'100%'}))filter.setAttribute(k,val);
+   filter.innerHTML='<feImage width="'+w+'" height="'+h+'" x="0" y="0" preserveAspectRatio="none" href="'+c.toDataURL()+'" result="rays"/><feDisplacementMap in="SourceGraphic" in2="rays" xChannelSelector="R" yChannelSelector="G" scale="'+reach*25.5+'"/>';
+   svg.append(filter);
+   def={id,filter,fixed:L.header};masks.set(key,def)
   }
-  const s=L.strip;
-  if(Math.min(w,h)<=2*s)ctx.putImageData(L.im,0,0);
-  else{
-   ctx.putImageData(L.im,0,0,0,0,w,s);
-   ctx.putImageData(L.im,0,0,0,h-s,w,s);
-   ctx.putImageData(L.im,0,0,0,s,s,h-2*s);
-   ctx.putImageData(L.im,0,0,w-s,s,s,h-2*s)
+  L.el.style.setProperty('--lens','url(#'+def.id+')');
+  for(const [k,d] of masks)if(!layers.some(l=>l.key===k)){d.filter.remove();masks.delete(k)}
+ }
+ let renderer=null,tintPending=false;
+ const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+ const lightBase=rgb('#e5e6e8'),darkBase=rgb('#191a1c');
+ const lightHeader=rgb('#ecedf1'),darkHeader=rgb('#242426');
+ function enableShader(){
+  if(nativeRays||renderer||reduced.matches)return;
+  try{
+   renderer=roomGlass(()=>{root.removeAttribute('data-rendered-glass')},()=>{
+    renderer=null;enableShader();schedule(true)
+   });
+   root.toggleAttribute('data-rendered-glass',!!renderer)
+  }catch{
+   // CSS backdrop filters and the specular layer remain operational.
+   renderer=null;root.removeAttribute('data-rendered-glass')
   }
-  if(L.clip)composite(L,w,h,k,ox,oy,dx,dy)
+ }
+ function visiblePanes(){
+  if(!cv.width||!cv.height||$('room').hidden||reduced.matches)return [];
+  const rect=cv.getBoundingClientRect(),bounds=window.roomBounds;
+  if(!rect.width||!rect.height)return [];
+  const sx=cv.width/rect.width,sy=cv.height/rect.height;
+  const panes=[],f=amount/100,boost=Motion.smooth(f/.28);
+  for(const L of layers){
+   const {el,kind}=L;
+   if(L.action&&!el.matches('.held,.returning'))continue;
+   if(!el.offsetWidth||!el.offsetHeight)continue;
+   const b=el.getBoundingClientRect();
+   if(!b.width||!b.height||b.bottom<=rect.top||b.top>=rect.bottom)continue;
+   const x=b.left-rect.left,y=b.top-rect.top;
+   // Plain parts of the room have a constant analytic colour. Treat the
+   // boundary of the solid header separately, even outside scene bounds.
+   const blur=!softwareFilm?0:kind===0?8*f+10*f*f:1.15+12*f+11*f*f+(kind===3?3+6*boost:kind===2?1.8+4.2*boost:0);
+   const margin=profile.width*power+2*blur;
+   if(bounds&&y>0&&(x+b.width+margin<bounds[0]||y+b.height+margin<bounds[1]||
+      x-margin>bounds[2]||y-margin>bounds[3]))continue;
+   if(!L.r&&!geometry(L))continue;
+   const parent=el===$('trackBody')?$('panel'):el;
+   const alpha=Number(getComputedStyle(parent).opacity);
+   if(alpha<.003)continue;
+   const width=L.w,height=L.h;
+   panes.push({x:x*sx,y:y*sy,sw:b.width*sx,sh:b.height*sy,width,height,
+    r:L.r,rim:band(L.r),sigma:blur*sx,alpha})
+  }
+  return panes
+ }
+ // On systems without a compositor blur, soften the real controls that
+ // a floating window covers. This never copies controls into the room.
+ let softened=new Set(),lastCover='';
+ function softenControls(){
+  const overlays=[$('meterDesk'),$('glassPanel'),$('modal')].map(el=>el.offsetWidth?el.getBoundingClientRect():null);
+  const key=overlays.map(r=>r?[r.x,r.y,r.width,r.height].map(Math.round).join(','):'').join('/');
+  if(key===lastCover)return;
+  lastCover=key;
+  const next=new Set();
+  if(overlays.some(Boolean)){
+   const nodes=document.querySelectorAll('#tools,#hud,#layout,#showInspect,#dragbar,.scope,#meta,#controls .ctrl,#metadata,#editbar,#trackBody .panelTitle,#tracks .track,#meterDesk .panelTitle,#meterDesk .meterNav,#meterDesk .meterBody,#meterDesk .readFoot,.bar nav');
+   for(const el of nodes){
+    const b=el.getBoundingClientRect();if(!b.width)continue;
+    const x=b.left+b.width/2,y=b.top+b.height/2;
+    const first=el.closest('#meterDesk')?1:0;
+    if(overlays.some((m,i)=>i>=first&&m&&x>m.left&&x<m.right&&y>m.top&&y<m.bottom&&
+       (!el.matches('.scope')||b.bottom<=m.bottom&&b.top>=m.top)))next.add(el)
+   }
+  }
+  for(const el of softened)if(!next.has(el))el.removeAttribute('data-covered');
+  for(const el of next)if(!softened.has(el))el.setAttribute('data-covered','');
+  softened=next
  }
  function render(){
   scheduleId=0;
-  if(!cv.width||$('room').hidden){
-   for(const item of layers)if(item.overlay){clearLayer(item);item.el.classList.add('plainBelow')}
-   return
-  }
-  const room=cv.getBoundingClientRect();
-  for(const item of layers)renderSurface(item,room)
+  if(tintPending)tintStyles();
+  for(const a of moving)if(a.playState!=='running'&&!a.pending)moving.delete(a);
+  if(moving.size)schedule();
+  if(softwareFilm)softenControls();
+  if(nativeRays||!renderer)return;
+  renderer.paint(sceneVersion,visiblePanes(),darkMode?darkBase:lightBase,darkMode?darkHeader:lightHeader,power,softwareFilm?1+.34*Motion.smooth(amount/38):1)
+ }
+ function pose(el){
+  if(!renderer)return;
+  if(el.closest('.bar')&&!el.matches('.keyContact,.held'))return;
+  if(scheduleId)cancelAnimationFrame(scheduleId);
+  render()
  }
  function schedule(changed=false){
   if(changed===true)sceneVersion++;
-  if(!scheduleId)scheduleId=requestAnimationFrame(render)
+  if(!scheduleId&&(!nativeRays||tintPending))scheduleId=requestAnimationFrame(render)
  }
- // CSS handles the live tint and frost. Read and resample the source
- // only when the gesture settles, or if the underlying scene changes.
- // The 3D canvas and the glyphs do not depend on the glass level.
- function tintStyles(live=false){
-  tintFrame=0;
-  const f=amount/100;
+ // Window pose and scene draws share the same time line. Native backdrops
+ // follow their elements directly, while the room shader uses actual bounds.
+ const moving=new Set();
+ function follow(animation){
+  if(nativeRays||!renderer||!animation)return;
+  moving.add(animation);schedule()
+ }
+ function tintStyles(){
+  tintPending=false;
+  const f=amount/100,prev=power;
+  power=reduced.matches?0:profile.reach-.64*f;
   root.toggleAttribute('data-solid',reduced.matches);
-  root.toggleAttribute('data-clear-edge',!reduced.matches&&f<.42);
-  const styles=frosted(f);
-  if(live&&needsComposite&&!reduced.matches){
-   root.toggleAttribute('data-tuning',true);
-   for(const L of layers)previewFrost(L,styles)
+  const styles=frosted(f),boost=styles['--tint-boost'],regular=styles['--regular-alpha'],small=styles['--glass-alpha'];
+  const overlay=regular+(1-regular)*boost;
+  for(const L of layers){
+   const {el,coat,kind,header}=L;
+   if(!coat)continue;
+   // The rail sits on a solid reference colour, which should not drift
+   // to white as the frost is increased elsewhere in the room.
+   if(header){coat.style.opacity=darkMode?.038:.075;continue}
+   let alpha=kind===0?small:regular;
+   if(kind===1&&(darkMode||el.id==='inspector'&&innerWidth<960))alpha=Motion.lerp(regular,overlay,.20);
+   if(kind===2)alpha=Motion.lerp(regular,overlay,darkMode?.65:.49);
+   if(kind===3)alpha=Motion.lerp(regular,overlay,darkMode?.78:.63);
+   if(softwareFilm&&kind>=2)alpha=Math.max(alpha,kind===3?.54:el.id==='glassPanel'?.41:.26);
+   coat.style.opacity=alpha;
+   if(renderer&&softwareFilm)continue;
+   const blur=kind===0?parseFloat(styles['--clear-blur']):parseFloat(styles['--regular-blur'])+(kind===3?3+6*boost:kind===2?1.8+4.2*boost:0);
+   el.style.setProperty('--blur',blur+'px');
+   el.style.setProperty('--saturation',styles['--saturation'])
   }
-  for(const [name,v] of Object.entries(styles))root.style.setProperty(name,v);
+  if(footerCoat)footerCoat.style.opacity=small;
+  if(nativeRays&&prev!==power)for(const d of masks.values())if(!d.fixed)d.filter.lastElementChild.setAttribute('scale',power*25.5);
   $('glassAmount').setAttribute('aria-valuetext',amount+' %')
  }
- function settleTint(){
-  clearTimeout(commitTimer);commitTimer=0;
-  if(tintFrame){cancelAnimationFrame(tintFrame);tintStyles()}
-  if(needsComposite){
-   root.removeAttribute('data-tuning');
-   for(const L of layers)endPreview(L)
-  }
-  const next=reduced.matches?0:profile.reach-.64*amount/100;
-  if(next===power)return;
-  power=next;
-  for(const L of native)$(L.id)?.lastElementChild?.setAttribute('scale',power*25.5);
-  schedule()
- }
- function preview(value,held=false){
-  amount=clamp(+value,0,100);
-  if(!tintFrame)tintFrame=requestAnimationFrame(()=>tintStyles(true));
-  clearTimeout(commitTimer);commitTimer=held?0:setTimeout(settleTint,450)
+ // A drag and a settled value have exactly the same render path. At most
+ // one update is committed per display frame. Saving only writes storage.
+ function preview(value){
+  amount=clamp(+value,0,100);tintPending=true;schedule()
  }
  function apply(value){
-  amount=clamp(+value,0,100);
-  $('glassAmount').value=amount;
-  if(tintFrame)cancelAnimationFrame(tintFrame);
-  tintStyles();settleTint();schedule()
+  amount=clamp(+value,0,100);$('glassAmount').value=amount;
+  tintStyles();schedule()
+ }
+ let footerCoat;
+ function makeCoat(el){
+  const coat=document.createElement('span');coat.setAttribute('aria-hidden','true');coat.className='glassCoat';
+  el.append(coat);
+  return coat
  }
  function init(){
-  const observe=new ResizeObserver(()=>schedule()),watch=new MutationObserver(()=>schedule());
-  function attach(el,overlay){
-   const c=document.createElement('canvas');
-   el.classList.add('opticalSurface');c.className='optical';c.setAttribute('aria-hidden','true');c.hidden=true;el.append(c);
-   const ctx=c.getContext('2d');
-   const L={el,c,ctx,overlay,large:overlay||el.matches('#trackBody,#inspector')};layers.push(L);
-   if(needsComposite)addComposite(L);
-   observe.observe(el)
-  }
-  for(const el of document.querySelectorAll('#hud,#tools,#trackBody,#inspector,#showInspect'))attach(el,false);
-  for(const el of document.querySelectorAll('#glassPanel,#meterDesk,dialog')){
-   if(needsComposite||!window.chrome){
-    attach(el,true);
-    watch.observe(el,{attributes:true,attributeFilter:['hidden','open','data-leaving']});
-    continue
+  footerCoat=makeCoat(document.querySelector('footer'));
+  const observe=new ResizeObserver(entries=>{
+   for(const {target} of entries){
+    const L=layers.find(l=>l.el===target);
+    if(!L)continue;
+    if(nativeRays){
+     clearTimeout(L.timer);
+     if(L.key&&target.closest('.moving')){
+      target.style.removeProperty('--lens');L.key='';
+      L.timer=setTimeout(()=>nativeLens(L),80)
+     }else nativeLens(L)
+    }else geometry(L)
    }
-   // Chromium can also refract HTML content behind the popover.
-   const underlay=document.createElement('div');
-   underlay.className='htmlLens';underlay.setAttribute('aria-hidden','true');el.append(underlay);
-   const L={el,id:'optic'+native.length};
-   native.push(L);
-   let timer;
-   new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(()=>svgLens(L),75)}).observe(el)
+   schedule()
+  });
+  const watch=new MutationObserver(()=>{lastCover='';schedule()});
+  if(softwareFilm){
+   for(const id of ['inside','tracks','content','controls']){
+    $(id).addEventListener('scroll',()=>{lastCover='';schedule()},{passive:true})
+   }
+   watch.observe($('tracks'),{childList:true});watch.observe($('controls'),{childList:true})
   }
-  reduced.addEventListener('change',()=>{apply(amount);for(const L of native)svgLens(L)});
-  apply(amount)
+  const nodes=document.querySelectorAll('#hud,#tools,#trackBody,#inspector,#showInspect,#meterDesk,#modal,#glassPanel,.bar .circleKey,.bar .actions,.bar .actions > button,.bar nav');
+  for(const el of nodes){
+   const kind=el.id==='meterDesk'?3:el.matches('#modal,#glassPanel')?2:el.matches('#trackBody,#inspector')?1:0;
+   const header=!!el.closest('.bar')&&!kind;
+   const action=el.matches('.actions > button');
+   const coat=action||el.matches('.circleKey')?null:makeCoat(el);
+   el.classList.add('opticalSurface');layers.push({el,kind,header,coat,action});observe.observe(el);
+   watch.observe(el,{attributes:true,attributeFilter:['hidden','open','data-leaving']})
+  }
+  watch.observe($('room'),{attributes:true,attributeFilter:['hidden']});
+  watch.observe($('panel'),{attributes:true,attributeFilter:['hidden','data-leaving']});
+  reduced.addEventListener('change',()=>{
+   enableShader();apply(amount);
+   if(nativeRays)for(const L of layers)nativeLens(L)
+  });
+  enableShader();apply(amount)
  }
- function save(){
-  settleTint();
-  try{localStorage.setItem('spatialTint',amount)}catch{}
+ function save(){try{localStorage.setItem('spatialTint',amount)}catch{}}
+ function flush(){
+  if(scheduleId)cancelAnimationFrame(scheduleId);
+  sceneVersion++;render()
  }
- function flush(){if(scheduleId)cancelAnimationFrame(scheduleId);sceneVersion++;render()}
- return {ray,map,edge:map,band,bridge,profile,frosted,init,schedule,flush,preview,apply,save,get power(){return power},get tint(){return amount}}
+ return {ray,map,edge:map,band,bridge,profile,frosted,init,schedule,follow,pose,flush,preview,apply,save,refresh:tintStyles,
+   get power(){return power},get tint(){return amount}}
 })();
