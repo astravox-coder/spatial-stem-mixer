@@ -33,8 +33,9 @@ const Windows=(()=>{
   const x=parseFloat(getComputedStyle(header).paddingLeft);
   room.style.setProperty('--rail-x',x+'px');
   panel.style.maxWidth=Math.max(0,W-2*x)+'px';
-  const right=x+panel.offsetWidth,margin=parseFloat(getComputedStyle(room).getPropertyValue('--margen-inferior-flotante'));
-  let top=3,limit=H-margin;
+  const right=x+panel.offsetWidth,style=getComputedStyle(room);
+  const margin=parseFloat(style.getPropertyValue('--margen-inferior-flotante'));
+  let top=parseFloat(style.getPropertyValue('--rail-top')),limit=H-margin;
   for(const c of fixed){
    if(!c.offsetWidth||c.hasAttribute('data-park'))continue;
    const b=pad(inRoom(c));
@@ -155,8 +156,11 @@ const Windows=(()=>{
   const start=stacked?bar.left:group.width?group.left:bar.right-320;
   const w=Math.min(bar.width,Math.max(244,bar.right-start));
   const gap=13,available=Math.max(0,bar.top-gap-8);
+  // Keep the rail inside the viewport during a rotation, before the
+  // next layout of the transport supplies the new bottom coordinate.
+  desk.style.setProperty('--desk-bottom',(innerHeight-bar.top+gap)+'px');
   Object.assign(desk.style,{
-   right:(innerWidth-bar.right)+'px',bottom:(innerHeight-bar.top+gap)+'px',
+   right:(innerWidth-bar.right)+'px',
    width:w+'px',height:Math.min(413,available)+'px'
   })
  }
@@ -250,7 +254,10 @@ const Windows=(()=>{
    {offset:.84,scale:'.999 .999',opacity:1},
    {offset:1,scale:'1',opacity:1}
   ],{duration:Motion.timings.open,easing:'linear'});
-  entrances.set(el,a);Optics.follow(a);
+  entrances.set(el,a);
+  // Whole-page motion carries the room and its refraction canvas as one
+  // layer. Only relative motion of a pane changes the ray coordinates.
+  if(el!==room&&el!==$('pair'))Optics.follow(a);
   a.finished.catch(()=>{}).then(()=>{if(entrances.get(el)===a)entrances.delete(el);Optics.schedule()})
  }
  // Constrain the swept edges, not just the final rectangle. A single
@@ -520,7 +527,7 @@ const Windows=(()=>{
    if(modal.open&&!exits.has(modal)){placeDialog();if(visible.has(modal))flash(modal)}
   }).observe($('content'),{childList:true});
   modal.addEventListener('change',()=>{if(modal.open&&!dragging){placeDialog();flash(modal)}});
-  window.addEventListener('resize',request);
+  window.addEventListener('resize',()=>{positionMeter();request()});
   const resizer=new ResizeObserver(request);
   for(const el of [room,header,$('menu')])resizer.observe(el);
   document.fonts.ready.then(request);

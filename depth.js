@@ -189,9 +189,9 @@ const Depth=(()=>{
   if(visible)ctx.lineTo(b.x,b.y)
  }
  function orb(ctx,q,r){
-  // One pass covers the opaque sphere and its translucent glow. Only
-  // the solid region writes depth. Later letters test the finished field.
-  const [l,t,right,bottom]=rect(q,r*1.5),r2=r*r;
+  // Only solid pixels write depth. The light field and letters query
+  // this same depth buffer after all opaque surfaces have been placed.
+  const [l,t,right,bottom]=rect(q,r+1),r2=r*r;
   let seen=false,holes=null;
   for(let ty=t>>SHIFT;ty<=((bottom-1)>>SHIFT);ty++)for(let tx=l>>SHIFT;tx<=((right-1)>>SHIFT);tx++){
    let block=tiles[ty*stride+tx];

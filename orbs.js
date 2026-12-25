@@ -39,9 +39,9 @@ const sourceMotion=(()=>{
  return {follow,color,point(s,i,side){return live.get(s)?.points[i]||scenePos(s,side)}}
 })();
  
-// The two diffuse materials use identical geometry and halo falloff. Cache
+// The two diffuse materials use identical geometry. Cache
 // the texture at rest, and blend only its small footprint during selection.
-const orbMaterials=[false,true].map(dark=>[false,true].map(selected=>{
+const orbMaterials=[false,true].map(selected=>{
  const sprite=document.createElement('canvas'),n=128,R=44;
  sprite.width=sprite.height=n;
  const ctx=sprite.getContext('2d'),im=ctx.createImageData(n,n),rgb=im.data;
@@ -57,22 +57,15 @@ const orbMaterials=[false,true].map(dark=>[false,true].map(selected=>{
     rgb[i]=255-shade;rgb[i+1]=255-shade*.95;rgb[i+2]=255-shade*.83
    }
    rgb[i+3]=255
-  }else{
-   const glow=(dark?82:57)*Math.exp(-((r-1)**2)/.063);
-   const shadow=dark?0:(23+54*Math.max(0,v))*Math.exp(-((r-1)**2)/.048);
-   const sum=glow+shadow;
-   rgb[i]=(glow*(selected?0:255)+shadow*26)/sum;
-   rgb[i+1]=(glow*(selected?134:255)+shadow*42)/sum;
-   rgb[i+2]=(glow*255+shadow*69)/sum;rgb[i+3]=sum
   }
  }
  ctx.putImageData(im,0,0);return sprite
-}));
+});
 const blendOrb=document.createElement('canvas');
 blendOrb.width=blendOrb.height=128;
 const orbCtx=blendOrb.getContext('2d');
 function paintOrb(q,r,mix){
- const w=r*128/44,colors=orbMaterials[+darkMode];
+ const w=r*128/44,colors=orbMaterials;
  let img=colors[mix===1?1:0];
  if(mix>0&&mix<1){
   orbCtx.globalCompositeOperation='copy';orbCtx.globalAlpha=1-mix;orbCtx.drawImage(colors[0],0,0);
@@ -82,6 +75,14 @@ function paintOrb(q,r,mix){
  g.drawImage(img,q.x-w/2,q.y-w/2,w,w)
 }
  
+function objectOpacity(s){return audible(s)?1:.54}
+
+// A selected source owns an exactly shared surface. Otherwise prefer the
+// audible source. Keep picking and selection independent from this choice.
+function preferSource(next,prev){
+ return next.active!==prev.active?next.active:next.strength>=prev.strength
+}
+
 // Keep both glyphs at narrow widths. Move the ink toward the free half
 // of each sphere as their projected silhouettes merge. At coincident
 // positions the two channels share a compact LR mark.
@@ -97,7 +98,7 @@ function channelLetters(qs,mix,s){
  if(d<.6){ux=1;uy=0}
  const v=Math.round(255*mix);
  const color='rgb('+v+','+v+','+v+')';
- const alpha=audible(s)?1:.54;
+ const alpha=objectOpacity(s);
  g.save();g.textAlign='center';g.textBaseline='alphabetic';
  g.fillStyle=color;g.font='700 '+fontSize+'px '+roomFont;
  const half=fontSize*.363;
@@ -219,12 +220,13 @@ const objectBadges=(()=>{
    if(!a.alpha||!alpha)continue;
    c.save();
    Depth.apply(c,Depth.mask(Depth.rect({x,y},28,22),b.q.depth));
-   c.globalAlpha=a.alpha*alpha;
+   c.globalAlpha=a.alpha*alpha*(objectOpacity(s));
    c.translate(x,y);c.scale(a.scale*u.sx,a.scale*u.sy);
    badge(c,0,0,b.label);c.restore()
   }
   if(moving)frame=requestAnimationFrame(tick);
-  if(isolated&&!queued)Optics.flush()
+  // A first badge can animate while the browser is still fetching optics.js.
+  if(isolated&&!queued&&typeof Optics!=='undefined')Optics.flush()
  }
  function update(targets,now){
   if(frame){cancelAnimationFrame(frame);frame=0}
@@ -261,19 +263,111 @@ function drawFootprint(base,tint){
  })
 }
 
-// A transverse intensity profile gives the connector its own soft glow.
-// Colour and opacity track the same continuous selection as both spheres.
-function drawStereoLink(link,mix,audible){
- const [a,b]=link,dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
- if(!length)return;
- const width=4.4,px=-dy*width/length,py=dx*width/length;
- const glow=g.createLinearGradient(a.x-px,a.y-py,a.x+px,a.y+py);
- const rgb=[Math.round(255*(1-mix)),Math.round(255-121*mix),255].join(',');
- const profile=[[0,0],[.15,.055],[.30,.21],[.394,.46],[.423,.98],[.5,1]];
- for(const [u,k] of profile){
-  const color='rgba('+rgb+','+k+')';
-  glow.addColorStop(u,color);if(u<.5)glow.addColorStop(1-u,color)
+// The glow is a coverage field, not a sequence of translucent paint
+// operations. A pixel shared by any number of sources has the opacity of
+// the strongest one. Blue light can fade smoothly into a stronger white
+// field. The same rule covers the centre line of every stereo pair.
+const sourceLight=(()=>{
+ const shift=6,N=1<<shift,mask=N-1;
+ const surface=document.createElement('canvas');
+ surface.width=surface.height=N;
+ const ctx=surface.getContext('2d',{alpha:true,willReadFrequently:true});
+ const image=ctx.createImageData(N,N),rgba=image.data;
+ const tiles=[],pool=[],used=[];
+ let stride=0,k=1;
+ const profile=new Float32Array(1024),shade=new Float32Array(1024);
+ for(let i=0;i<1024;i++){
+  const gap=(i/1024*.62)**2;
+  profile[i]=Math.exp(-gap/.063);
+  shade[i]=Math.exp(-gap/.048)
  }
- g.save();g.globalAlpha=audible?1:.54;
- Depth.segment(g,a,b,width+1);path(link,null,glow,width*2,false);g.restore()
-}
+ function stamp(x,y,alpha,blue,shadow){
+  if(alpha<.5)return;
+  const index=(y>>shift)*stride+(x>>shift);
+  let data=tiles[index];
+  if(!data){
+   data=tiles[index]=pool.pop()||new Uint8ClampedArray(N*N*3);
+   used.push(index)
+  }
+  const i=((y&mask)*N+(x&mask))*3;
+  if(alpha>data[i]){
+   data[i]=alpha;
+   data[i+2]=shadow
+  }
+  if(alpha*blue>data[i+1])data[i+1]=alpha*blue
+ }
+ function sphere(q,mix,strength){
+  const r=q.radius*k,cx=q.x*k,cy=q.y*k;
+  const [l,t,right,bottom]=Depth.rect(q,q.radius*1.62);
+  const power=(darkMode?82:57)*strength,ratio=1024/(.62*r);
+  for(let y=t;y<bottom;y++){
+   const dy=y+.5-cy,py=(y+.5)/k;
+   const shadow=darkMode?0:strength*(23+54*Math.max(0,dy/r));
+   for(let x=l;x<right;x++){
+    const dx=x+.5-cx;
+    const gap=Math.sqrt(dx*dx+dy*dy)-r;
+    if(gap<0||gap>=r*.62||Depth.at((x+.5)/k,py)>q.depth+.00001)continue;
+    const j=gap*ratio|0,dim=shadow*shade[j];
+    stamp(x,y,power*profile[j]+dim,mix,dim)
+   }
+  }
+ }
+ // Traverse a narrow strip along the dominant axis. Interpolate depth
+ // projectively so the line still passes behind the listener and speakers.
+ function bridge(a,b,mix,strength){
+  const trimmed=Depth.trim(a,b);if(!trimmed)return;
+  const [u,v]=trimmed,z=Depth.line(u,v);
+  const swap=Math.abs(v.x-u.x)<Math.abs(v.y-u.y);
+  const x0=k*(swap?u.y:u.x),y0=k*(swap?u.x:u.y);
+  const dx=k*(swap?v.y-u.y:v.x-u.x),dy=k*(swap?v.x-u.x:v.y-u.y);
+  const length=Math.hypot(dx,dy),sx=dx/length,sy=dy/length;
+  const r=4.4*k,width=r/Math.abs(sx);
+  const W=swap?cv.height:cv.width,H=swap?cv.width:cv.height;
+  const l=Math.max(0,Math.floor(x0+Math.min(0,dx)-r)),right=Math.min(W,Math.ceil(x0+Math.max(0,dx)+r));
+  for(let i=l;i<right;i++){
+   const x=i+.5-x0,mid=y0+x*dy/dx;
+   const bottom=Math.min(H,Math.ceil(mid+width));
+   for(let j=Math.max(0,Math.floor(mid-width));j<bottom;j++){
+    const y=j+.5-y0,d=x*sx+y*sy;
+    if(d<0||d>=length)continue;
+    const dist=Math.abs(x*sy-y*sx)/k;
+    if(dist>=4.4)continue;
+    const X=swap?j:i,Y=swap?i:j,px=(X+.5)/k,py=(Y+.5)/k;
+    if(Depth.at(px,py)>z(px,py)+.00001)continue;
+    const core=clamp(.5+(.77-dist)*k,0,1);
+    const halo=.59*Math.exp(-dist*dist/3.1);
+    stamp(X,Y,255*strength*(core+(1-core)*halo),mix,0)
+   }
+  }
+ }
+ function flush(){
+  g.save();g.resetTransform();
+  for(const id of used){
+   const data=tiles[id];
+   for(let i=0,j=0;i<data.length;i+=3,j+=4){
+    const a=data[i];rgba[j+3]=a;if(!a)continue;
+    const blue=data[i+1]/a,dim=data[i+2]/a;
+    rgba[j]=255*(1-blue)*(1-dim)+26*dim;
+    rgba[j+1]=(255-121*blue)*(1-dim)+42*dim;
+    rgba[j+2]=255-186*dim
+   }
+   ctx.putImageData(image,0,0);g.drawImage(surface,(id%stride)*N,Math.floor(id/stride)*N);
+   tiles[id]=null;
+   if(pool.length<256){data.fill(0);pool.push(data)}
+  }
+  used.length=0;g.restore()
+ }
+ function paint(objects,pairs){
+  k=g.getTransform().a;stride=Math.ceil(cv.width/N);
+  for(const {q,mix,strength} of objects)if(q.seen)sphere(q,mix,strength);
+  const links=new Map();
+  for(const pair of pairs){
+   const [a,b]=pair.qs,key=a.slot+','+b.slot;
+   const prev=links.get(key);
+   if(!prev||preferSource(pair,prev))links.set(key,pair)
+  }
+  for(const {qs,mix,strength} of links.values())bridge(qs[0],qs[1],mix,strength);
+  flush()
+ }
+ return {paint}
+})();

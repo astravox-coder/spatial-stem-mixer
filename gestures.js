@@ -292,7 +292,7 @@
   if(u<1)a.frame=requestAnimationFrame(now=>tickButton(a,now))
  }
  // Circular controls remain independent of the rectangular controls and the
- // two segmented selectors. The bright state is translucent across the
+ // three segmented selectors. The bright state is translucent across the
  // header boundary, even while a finger holds the elongated key there.
  const circles=new WeakMap();
  function circleFrame(a,t){
@@ -305,11 +305,14 @@
   const pulled=d>3;
   if(after>=0)flash*=Motion.sample(curve.flashUp,after);
   if(pulled){
-   const pull=Motion.traction(d,1.94*a.w,Motion.resistance.round);
+   // Calibrate displacement independently of stretch. In the long
+   // horizontal pull the 88 px key spans 167 × 76 px and its centre
+   // moves 92 px. Increasing resistance keeps tracking a longer drag.
+   const pull=Math.asinh(Motion.traction(d,1.94*a.w,Motion.resistance.round))/1.38;
    // Translation is independent of extension: both edges travel. The
    // measured intensity is mostly longitudinal on all four returns.
-   const distance=a.w*.98*pull;
-   const stretch=.48*pull,squeeze=.57*pull/Math.hypot(1,.57*pull);
+   const distance=a.w*1.045*pull;
+   const stretch=.534*pull,squeeze=.578*pull/Math.hypot(1,.578*pull);
    const parallel=progress+stretch-1,across=progress-squeeze-1;
    let travel=1,length=1,width=1;
    if(after>=0){
@@ -344,7 +347,8 @@
   const old=circles.get(el);
   if(old){cancelAnimationFrame(old.frame);heldButtons.delete(old.id)}
   const bar=el.closest('.bar'),start=performance.now(),w=el.offsetWidth;
-  const a={el,id,X,Y,w,dx:0,dy:0,start,up:flashOnly?start+112:Infinity,circle:true,
+  const contact=darkMode?84:64;
+  const a={el,id,X,Y,w,dx:0,dy:0,start,contact,up:flashOnly?start+contact:Infinity,circle:true,
     gap:old?.gap??(bar.getBoundingClientRect().bottom-el.getBoundingClientRect().bottom),crossing:old?.crossing};
   circles.set(el,a);
   if(!flashOnly)heldButtons.set(id,a);
@@ -354,7 +358,7 @@
  function circleUp(a){
   heldButtons.delete(a.id);
   const now=performance.now();
-  a.up=Math.max(now,a.start+(Math.hypot(a.dx,a.dy)>3?0:112));
+  a.up=Math.max(now,a.start+(Math.hypot(a.dx,a.dy)>3?0:a.contact));
   if(!a.frame)a.frame=requestAnimationFrame(t=>circleFrame(a,t))
  }
  function press(el,id,X,Y){

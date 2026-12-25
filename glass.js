@@ -148,7 +148,7 @@ addEventListener('resize',()=>{if(!glassPanel.hidden)Windows.positionPopover()})
 Optics.init();Windows.init();
 document.addEventListener('pointermove',e=>{
  const el=e.target.closest?.('.glass,nav,.actions,#menu,#hud,dialog');
- if(!el||e.pointerType==='touch'||e.target.closest('.rangeUI'))return;
+ if(!el||e.pointerType==='touch'||e.target.closest('.rangeUI,.segmented,.circleKey'))return;
  const r=el.getBoundingClientRect();el.style.setProperty('--shine',(e.clientX-r.left)+'px');
  el.style.setProperty('--gleam',(Math.atan2(e.clientY-r.y-r.height/2,e.clientX-r.x-r.width/2)*180/Math.PI+90)+'deg')
 },{passive:true});

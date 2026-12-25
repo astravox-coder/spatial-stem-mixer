@@ -271,26 +271,38 @@ function renderRoom(now=performance.now()){
   const pose=sourceMotion.follow(s,now,scale),ps=pose.points;
   const arr=sides(s),qs=ps.map(P),active=selected.has(s),mix=pose.mix;
   if(pose.moving)draw();
-  const tint=sourceMotion.color(mix);
-  if(qs.length===2)pairs.push({qs,tint,active,mix,s});
+  const tint=sourceMotion.color(mix),strength=objectOpacity(s);
+  if(qs.length===2)pairs.push({qs,active,mix,s,strength});
   qs.forEach((q,i)=>{
    const [x,,z]=ps[i];
-   items.push({q,base:P([x,Studio.floor,z]),side:arr[i],s,active,index,tint,mix})
+   items.push({q,base:P([x,Studio.floor,z]),side:arr[i],s,active,index,tint,mix,strength})
   })
  });
  items.sort((a,b)=>a.q.depth-b.q.depth||Number(a.active)-Number(b.active));
- for(const {q,side,s,active,index,mix} of items){
-  const radius=q.radius=clamp(q.k*.265,6.7,20);
+ // Reuse exactly coincident surfaces (common when adding stems). Each
+ // channel keeps its own hit target, label and editable coordinates.
+ const objects=new Map();
+ for(const item of items){
+  const {q}=item,key=[q.x,q.y,q.depth].join('/');
+  q.radius=clamp(q.k*.265,6.7,20);
+  const previous=objects.get(key);
+  q.slot=previous?.q.slot??objects.size;
+  if(!previous||preferSource(item,previous))objects.set(key,item)
+ }
+ const visible=[];
+ for(const {q,mix,strength} of objects.values()){
   g.save();
-  if(!Depth.orb(g,q,radius)){g.restore();continue}
-  g.globalAlpha=audible(s)?1:.54;
-  q.seen=true;paintOrb(q,radius,mix);
-  const r=radius+3;
-  hitList.push({...q,s,side,r,radius});
-  if(active&&!labelled.has(s)){labels.push({q,index,r,s,side});labelled.add(s)}
+  q.seen=visible[q.slot]=Depth.orb(g,q,q.radius);
+  if(q.seen){g.globalAlpha=strength;paintOrb(q,q.radius,mix)}
   g.restore()
  }
- for(const pair of pairs)channelLetters(pair.qs,pair.mix,pair.s);
+ for(const {q,s,side,active,index} of items){
+  q.seen=visible[q.slot];if(!q.seen)continue;
+  const r=q.radius+3;
+  hitList.push({...q,s,side,r});
+  if(active&&!labelled.has(s)){labels.push({q,index,r,s,side});labelled.add(s)}
+ }
+ for(const pair of pairs)if(pair.active)channelLetters(pair.qs,pair.mix,pair.s);
  g.save();
  if(darkMode)g.globalCompositeOperation='difference';
  for(const r of [1.6,3.25,5]){
@@ -312,13 +324,8 @@ function renderRoom(now=performance.now()){
   g.fillStyle=ink('#444956','#d1d9e4');g.beginPath();g.arc(q.x,q.y,2.35,0,2*pi);g.fill()
  });
  wall(-1,P);wall(1,P);
- for(const {base,tint} of items)drawFootprint(base,tint);
- for(const {qs,mix,s} of pairs.sort((a,b)=>Number(a.active)-Number(b.active))){
-  // The join starts on the surface, even if the pair points at the camera.
-  const link=Depth.trim(qs[0],qs[1]);
-  if(!link)continue;
-  drawStereoLink(link,mix,audible(s))
- }
+ for(const {base,tint} of objects.values())drawFootprint(base,tint);
+ sourceLight.paint(objects.values(),pairs);
  nameSpeakers(captions);
  const targets=[];
  for(const {q,index,r,s,side} of labels.reverse()){
